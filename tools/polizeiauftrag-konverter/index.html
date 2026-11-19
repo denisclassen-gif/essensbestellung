@@ -1782,6 +1782,9 @@ function mapCharterColumns(headerCells) {
     else if (/^m\s*\/\s*w$/i.test(label) || /Geschlecht/i.test(label)) map.geschlecht = i;
     else if (/Wohnort|Aufenthalt/i.test(label)) map.wohnort = i;
     else if (/Besonderheit/i.test(label)) map.besonderheiten = i;
+    else if (/Handgeld/i.test(label)) map.handgeld = i;
+    else if (/Zugriff/i.test(label)) map.zugriff = i;
+    else if (/nahmeort/i.test(label)) map.uebernahme = i;
     else if (/^lfd/i.test(label)) map.lfd = i;
   });
   return map;
@@ -1869,12 +1872,24 @@ function buildCharterMeta(xlsxHeader, steuerung) {
    bleibt unverändert als Zusatztext erhalten statt riskant zusammengekürzt
    zu werden. */
 function splitWohnort(raw) {
-  if (!raw) return { strasse: '', plzOrt: '', rest: '' };
+  if (!raw) return { strasse: '', plzOrt: '', rest: '', notes: '' };
+  // Angaben zu Selbstbehalt/Sicherheitsleistung stehen in manchen Listen mit
+  // in der Wohnort-Zelle ("…, 08280 Aue, SB: 500 € SL: 7000 €") — die gehören
+  // in die Besonderheiten, nicht in den Ort.
+  let notes = '';
+  const sbIdx = raw.search(/[,;/\s]+(?:SB|SL)\s*:/i);
+  if (sbIdx >= 0) {
+    notes = raw.slice(sbIdx).replace(/^[,;/\s]+/, '').replace(/\s+/g, ' ').trim();
+    raw = raw.slice(0, sbIdx).trim();
+  }
   const firstLine = raw.split(/\r?\n/)[0].split(';')[0].trim();
-  const m = firstLine.match(/^(.*?\d+[a-zA-Z]?)\s*,\s*(\d{5})\s+(.+)$/);
-  const rest = raw.length > firstLine.length ? raw.slice(firstLine.length).replace(/^[;,\s]+/, '').trim() : '';
-  if (m) return { strasse: m[1].trim(), plzOrt: `${m[2]} ${m[3].trim()}`, rest };
-  return { strasse: '', plzOrt: '', rest: raw };
+  const m = firstLine.match(/^(.*?\d+\s?[a-zA-Z]?)\s*,\s*(\d{5})\s+([^,/]+?)\s*(?:[,/]\s*(.*))?$/);
+  let rest = raw.length > firstLine.length ? raw.slice(firstLine.length).replace(/^[;,\s]+/, '').trim() : '';
+  if (m) {
+    if (m[4]) rest = [m[4].trim(), rest].filter(Boolean).join(' ');
+    return { strasse: m[1].trim(), plzOrt: `${m[2]} ${m[3].trim()}`, rest, notes };
+  }
+  return { strasse: '', plzOrt: '', rest: raw, notes };
 }
 /* Alter in Jahren zu einem ISO-Datumsstring, grob (Referenz: heute) —
    ausreichend, um erwachsen/minderjährig für die Familienrollen-Zuordnung
@@ -1890,48 +1905,77 @@ function isAdult(ddmmyyyy) {
   if (md < 0 || (md === 0 && now.getDate() < birth.getDate())) age--;
   return age >= 18;
 }
-/* Weist innerhalb einer Gruppe von Personen mit gemeinsamer (ggf. von einer
-   vorherigen Zeile übernommener) ZAB-Nummer die Familienrolle zu: die erste
-   Person der Gruppe (die, deren Zeile die ZAB-Nummer ursprünglich trug) gilt
-   als Bezugsperson ("entfällt"), weitere Erwachsene als Mann/Frau, Minder-
-   jährige als Sohn/Tochter — jeweils als Vorschlag, nicht als sichere
-   Zuordnung, da die Liste selbst keine Rollen ausweist. */
+/* Familienrollen innerhalb einer Gruppe (gemeinsame ZAB-Nummer bzw.
+   gemeinsam verbundene Zellen): Einzelperson = "entfällt"; in einer Familie
+   Erwachsene = Mann/Frau, Minderjährige = Sohn/Tochter — so wie in der
+   Ausländerstatistik geführt. Nur Vorschlag (die Liste nennt keine Rollen). */
 function assignFamilyRoles(group) {
   if (group.length === 1) {
     group[0].familieRole = { value: 'entfällt', state: 'inferred' };
     return;
   }
-  group[0].familieRole = { value: 'entfällt', state: 'inferred' };
-  for (let i = 1; i < group.length; i++) {
-    const p = group[i];
+  for (const p of group) {
     const adult = isAdult(p.geburtsdatum);
-    if (adult === true) {
-      p.familieRole = { value: p.geschlecht === 'männlich' ? 'Mann' : p.geschlecht === 'weiblich' ? 'Frau' : '', state: 'inferred' };
-    } else if (adult === false) {
-      p.familieRole = { value: p.geschlecht === 'männlich' ? 'Sohn' : p.geschlecht === 'weiblich' ? 'Tochter' : '', state: 'inferred' };
-    } else {
-      p.familieRole = { value: '', state: 'missing' };
-    }
+    const m = p.geschlecht === 'männlich', w = p.geschlecht === 'weiblich';
+    if (adult === true) p.familieRole = { value: m ? 'Mann' : w ? 'Frau' : '', state: (m || w) ? 'inferred' : 'missing' };
+    else if (adult === false) p.familieRole = { value: m ? 'Sohn' : w ? 'Tochter' : '', state: (m || w) ? 'inferred' : 'missing' };
+    else p.familieRole = { value: '', state: 'missing' };
   }
 }
-function parseCharterliste(sheetRows) {
+/* Familientrennung je Gruppe aus den Besonderheiten-Notizen der Liste. */
+function charterFamilientrennung(group) {
+  if (group.length === 1) return { value: 'entfällt', state: 'inferred' };
+  const t = group.map(p => p.besonderheiten || '').join(' ');
+  if (/keine\s*(?:Familien\s*-?\s*)?trennung|Familientrennung\s+(?:ist\s+)?(?:nicht\s+zul(?:ä|ae)ssig|unzul(?:ä|ae)ssig|ausgeschlossen)/i.test(t)) return { value: 'nein', state: 'extracted' };
+  if (/Familientrennung\s+(?:ist\s+)?m(?:ö|oe)glich|Trennung\s+m(?:ö|oe)glich/i.test(t)) return { value: 'ja', state: 'extracted' };
+  return { value: '', state: 'missing' };
+}
+function formatHandgeld(v) {
+  const t = String(v || '').replace(/\s+/g, ' ').trim();
+  if (!t) return '';
+  return 'Handgeld: ' + t.replace(/\bEUR(?:O)?\b/gi, '€').replace(/(\d)\s*€/g, '$1 €');
+}
+/* merges: SheetJS-Bereiche verbundener Zellen ({s:{r,c}, e:{r,c}}, bezogen
+   auf sheetRows). In Charter-Listen werden Angaben, die für eine ganze
+   Familie gelten (ZAB-Nummer, Wohnort, Handgeld, Zugriff, Übernahmeort),
+   senkrecht über die Zeilen aller Familienmitglieder verbunden — nur die
+   oberste Zelle trägt den Wert. Diese Werte werden auf alle Zeilen
+   übertragen, und die so verbundenen Zeilen bilden eine Familie. */
+function parseCharterliste(sheetRows, merges) {
   const headerInfo = detectCharterlisteHeader(sheetRows);
   if (!headerInfo) return null;
   const map = mapCharterColumns(headerInfo.cells);
   const persons = [];
+
+  const familyCols = new Set([map.zab, map.wohnort, map.handgeld, map.zugriff, map.uebernahme].filter(c => c != null));
+  const famStart = new Map(); // Zeilenindex -> erste Zeile der Familie
+  const filledByMerge = new Set(); // "r:c" — Wert stammt aus einer verbundenen Zelle
+  for (const m of merges || []) {
+    if (m.e.r <= m.s.r || m.s.r <= headerInfo.rowIndex) continue; // nur senkrecht, nur Datenzeilen
+    const top = sheetRows[m.s.r] || [];
+    for (let r = m.s.r + 1; r <= m.e.r; r++) {
+      if (!sheetRows[r]) sheetRows[r] = [];
+      for (let c = m.s.c; c <= m.e.c; c++) {
+        if ((sheetRows[r][c] == null || sheetRows[r][c] === '') && top[c] != null && top[c] !== '') {
+          sheetRows[r][c] = top[c];
+          filledByMerge.add(r + ':' + c);
+        }
+      }
+    }
+    let coversFamilyCol = false;
+    for (let c = m.s.c; c <= m.e.c; c++) if (familyCols.has(c)) coversFamilyCol = true;
+    if (!coversFamilyCol) continue;
+    let first = m.s.r;
+    for (let r = m.s.r; r <= m.e.r; r++) if (famStart.has(r)) first = Math.min(first, famStart.get(r));
+    for (let r = m.s.r; r <= m.e.r; r++) famStart.set(r, first);
+  }
+
   // Zeilen, in denen nur eine einzige Zelle (i.d.R. Spalte A) gefüllt ist,
-  // werden als Abschnitts-Trenner interpretiert (z.B. "PD Leipzig" über einer
-  // Gruppe von Personen) und als Zuständigkeitsbereich für die folgenden
-  // Personen übernommen — bitte prüfen, ob diese Annahme zur Liste passt.
+  // sind Abschnitts-Trenner (z.B. "PD Leipzig" über einer Gruppe).
   let currentZustaendigkeit = '';
-  // ZAB-Nummer-Vererbung an nachfolgende Zeilen ohne eigene ZAB-Nummer: nur
-  // erlaubt, solange der Nachname mit der Zeile übereinstimmt, die die
-  // ZAB-Nummer zuletzt tatsächlich selbst trug. Das verhindert, dass eine
-  // Familie ganz ohne eigene ZAB-Nummer (kommt vor) versehentlich der
-  // ZAB-Nummer einer vorherigen, unverwandten Person zugeordnet wird — auf
-  // Kosten dessen, dass Angehörige mit abweichendem Nachnamen (z.B. Ehefrau
-  // mit Geburtsname) nicht automatisch mitgruppiert werden und manuell
-  // nachgetragen werden müssen.
+  // Ohne verbundene Zellen: ZAB-Nummer nur an direkt folgende Zeilen mit
+  // gleichem Nachnamen vererben (Familie ohne eigene ZAB-Nummer nicht
+  // fälschlich der vorherigen Person zuordnen).
   let lastOwnZab = '';
   let lastOwnSurname = null;
   for (let r = headerInfo.rowIndex + 1; r < sheetRows.length; r++) {
@@ -1955,7 +1999,7 @@ function parseCharterliste(sheetRows) {
     let zabIsOwn = false;
     if (ownZab) {
       effectiveZab = ownZab;
-      zabIsOwn = true;
+      zabIsOwn = true; // auch über verbundene Zelle = ausdrücklich für diese Person
       lastOwnZab = ownZab;
       lastOwnSurname = familienname;
     } else if (lastOwnZab && familienname && familienname === lastOwnSurname) {
@@ -1964,6 +2008,8 @@ function parseCharterliste(sheetRows) {
     const wohnortRaw = get('wohnort') ? String(get('wohnort')).trim() : '';
     const split = splitWohnort(wohnortRaw);
     persons.push({
+      sheetRow: r,
+      familyKey: famStart.has(r) ? 'm' + famStart.get(r) : null,
       lfd: get('lfd') != null ? String(get('lfd')).trim() : '',
       zab: effectiveZab,
       zabIsOwn,
@@ -1975,18 +2021,25 @@ function parseCharterliste(sheetRows) {
       wohnortStrasse: split.strasse,
       wohnortPlzOrt: split.plzOrt,
       wohnortRest: split.rest,
+      wohnortNotes: split.notes,
       besonderheiten: get('besonderheiten') ? String(get('besonderheiten')).trim() : '',
+      handgeld: get('handgeld') != null ? String(get('handgeld')).trim() : '',
       zustaendigkeit: currentZustaendigkeit,
     });
   }
 
+  // Familien: verbundene Zellen haben Vorrang, sonst gemeinsame ZAB-Nummer.
   const groups = new Map();
   for (const p of persons) {
-    if (!p.zab) continue;
-    if (!groups.has(p.zab)) groups.set(p.zab, []);
-    groups.get(p.zab).push(p);
+    const key = p.familyKey || (p.zab ? 'z' + p.zab : 'p' + p.sheetRow);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(p);
   }
-  for (const group of groups.values()) assignFamilyRoles(group);
+  for (const group of groups.values()) {
+    assignFamilyRoles(group);
+    const ft = charterFamilientrennung(group);
+    for (const p of group) { p.familientrennung = ft; p.familySize = group.length; }
+  }
 
   return persons;
 }
@@ -2184,6 +2237,7 @@ function buildRows(polizei, am, bescheid, own, visSax) {
       set(row, 'wohnortPlzOrt', polizei.plz && polizei.ort ? `${polizei.plz} ${polizei.ort}` : '');
       set(row, 'wohnortStrasse', polizei.strasse);
       set(row, 'wohnortHaus', polizei.haus);
+      set(row, 'zustaendigkeit', revierForPlz(polizei.plz), 'inferred');
       set(row, 'abschiebedatum', polizei.abschiebedatum);
       set(row, 'zielort', polizei.zielort);
       if (polizei.istBotschaftsvorfuehrung) {
@@ -2352,6 +2406,57 @@ function buildRows(polizei, am, bescheid, own, visSax) {
   return rows;
 }
 
+/* ---------------------------------------------------------------------- */
+/* Zuständiges Polizeirevier aus der Postleitzahl                          */
+/* ---------------------------------------------------------------------- */
+/* Grundlage: die bisherigen Einträge der Ausländerstatistik (Spalte K
+   "Wohnort (PLZ/Ort)" -> Spalte N "Zuständigkeitsbereich / PRev.", Stand
+   der übermittelten Tabelle; je PLZ das häufigste Revier, bei Gleichstand
+   das zuletzt eingetragene; Sondereinheiten wie IZD/VPI nicht als
+   Gebietszuständigkeit gewertet). Wird zusätzlich eine aktuelle
+   Ausländerstatistik hochgeladen, lernt das Werkzeug daraus live dazu.
+   Ergebnis ist immer nur ein Vorschlag ("abgeleitet — bitte prüfen"). */
+const PLZ_REVIER_BASIS = {"04103":"Leipzig-Zentrum","04105":"Leipzig-Zentrum","04107":"Leipzig-Zentrum","04109":"Leipzig-Zentrum","04129":"Leipzig-Nord","04155":"Leipzig-Nord","04157":"Leipzig-Nord","04158":"Leipzig-Nord","04159":"Leipzig-Nord","04177":"Leipzig-Südwest","04179":"Leipzig-Südwest","04205":"Leipzig-Südwest","04207":"Leipzig-Südwest","04209":"Leipzig-Südwest","04229":"Leipzig-Südwest","04275":"Leipzig-Südost","04277":"Leipzig-Südost","04279":"Leipzig-Südost","04288":"Leipzig-Südost","04289":"Leipzig-Südost","04299":"Leipzig-Südost","04315":"Leipzig-Südost","04317":"Leipzig-Zentrum","04318":"Leipzig-Südost","04328":"Leipzig-Südost","04329":"Leipzig-Südost","04347":"Leipzig-Südost","04348":"Leipzig-Südost","04349":"Leipzig-Nord","04350":"Leipzig-Südost","04356":"Leipzig-Nord","04357":"Leipzig-Nord","04435":"Leipzig-Nord","04442":"Borna","04509":"Delitzsch","04552":"Borna","04564":"Borna","04571":"Borna","04575":"Borna","04654":"Borna","04668":"Grimma","04680":"Grimma","04758":"Oschatz","04808":"Grimma","04821":"Grimma","04824":"Grimma","04838":"Eilenburg","04860":"Torgau","04874":"Torgau"};
+let plzRevierLive = {};
+const SONDEREINHEITEN = /^(IZD|VPI|KPI|BPP)$/i;
+function learnRevierFromStatistik(entry) {
+  plzRevierLive = {};
+  if (!entry || !entry.statistikRows || !entry.statistikHeader) return;
+  const cells = entry.statistikHeader.cells;
+  const iPlz = cells.findIndex(c => /Wohnort\s*\(PLZ/i.test(c));
+  const iRev = cells.findIndex(c => /Zuständigkeitsbereich/i.test(c));
+  if (iPlz < 0 || iRev < 0) return;
+  const count = {};
+  entry.statistikRows.slice(entry.statistikHeader.rowIndex + 1).forEach((row, idx) => {
+    const m = String((row || [])[iPlz] || '').match(/\b(\d{5})\b/);
+    const rev = String((row || [])[iRev] || '').trim();
+    if (!m || !rev || SONDEREINHEITEN.test(rev)) return;
+    const c = (count[m[1]] = count[m[1]] || {});
+    c[rev] = c[rev] || { n: 0, last: 0 };
+    c[rev].n++;
+    c[rev].last = idx;
+  });
+  for (const [plz, revs] of Object.entries(count)) {
+    plzRevierLive[plz] = Object.entries(revs).sort((a, b) => b[1].n - a[1].n || b[1].last - a[1].last)[0][0];
+  }
+}
+function revierForPlz(text) {
+  const m = String(text || '').match(/\b(\d{5})\b/);
+  if (!m) return '';
+  const plz = m[1];
+  const known = { ...PLZ_REVIER_BASIS, ...plzRevierLive };
+  if (known[plz]) return known[plz];
+  // Unbekannte PLZ: nächstgelegene bekannte PLZ mit gleichem Anfang (z.B.
+  // 0435x), aber nur bei geringem Abstand.
+  let best = '', bestDiff = Infinity;
+  for (const [k, rev] of Object.entries(known)) {
+    if (k.slice(0, 3) !== plz.slice(0, 3)) continue;
+    const diff = Math.abs(Number(k) - Number(plz));
+    if (diff < bestDiff) { bestDiff = diff; best = rev; }
+  }
+  return bestDiff <= 5 ? best : '';
+}
+
 function buildRowsFromCharterliste(persons, own, visSax, meta) {
   meta = meta || {};
   const rows = [];
@@ -2372,8 +2477,11 @@ function buildRowsFromCharterliste(persons, own, visSax, meta) {
     // Nicht sauber zuordenbarer Adress-/Notiztext bleibt vollständig erhalten,
     // aber als "bitte prüfen" markiert statt als sicher erkannt.
     set(row, 'wohnortHaus', p.wohnortRest, 'inferred');
-    set(row, 'zustaendigkeit', p.zustaendigkeit, 'inferred');
-    set(row, 'besonderheiten', p.besonderheiten);
+    // Revier aus der PLZ ableiten; sonst der Abschnitts-Trenner der Liste
+    // (z.B. "PD Leipzig").
+    set(row, 'zustaendigkeit', revierForPlz(p.wohnortPlzOrt) || p.zustaendigkeit, 'inferred');
+    set(row, 'besonderheiten', [p.besonderheiten, p.wohnortNotes, formatHandgeld(p.handgeld)].filter(Boolean).join(' / '));
+    if (p.familientrennung) row.familientrennung = { ...p.familientrennung };
     // Familienrolle wird über gemeinsame ZAB-Nummer abgeleitet (siehe
     // assignFamilyRoles) — ohne gemeinsame ZAB-Nummer bleibt sie leer und
     // muss manuell ergänzt werden.
@@ -2515,8 +2623,13 @@ async function processFile(file, kind) {
       const buf = await file.arrayBuffer();
       const wb = XLSX.read(buf, { type: 'array', cellDates: true });
       const ws = wb.Sheets[wb.SheetNames[0]];
-      const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null });
-      const persons = parseCharterliste(rows);
+      // blankrows: Zeilenindex muss zu den Bereichen verbundener Zellen passen.
+      const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null, blankrows: true });
+      const origin = ws['!ref'] ? XLSX.utils.decode_range(ws['!ref']).s : { r: 0, c: 0 };
+      const merges = (ws['!merges'] || []).map(m => ({
+        s: { r: m.s.r - origin.r, c: m.s.c - origin.c }, e: { r: m.e.r - origin.r, c: m.e.c - origin.c },
+      }));
+      const persons = parseCharterliste(rows, merges);
       if (persons && persons.length) {
         entry.type = 'charterliste';
         entry.charter = persons;
@@ -2711,8 +2824,7 @@ function render() {
   const steuerungEntry = uploadedFiles.find(f => f.type === 'steuerung' && !f.error);
   const statistikEntry = uploadedFiles.find(f => f.type === 'statistik' && !f.error);
 
-  renderFolderSection(statistikEntry, charterEntries[0] || null);
-  renderCaseFolderSection(polizeiEntries);
+  learnRevierFromStatistik(statistikEntry);
 
   let rows = [];
   if (polizeiEntries.length) {
@@ -2723,7 +2835,11 @@ function render() {
     for (const pe of polizeiEntries) {
       const amEntry = findBestAmMatch(amEntries, pe.polizei, singlePolizeiCase);
       const bescheidEntry = findBestBescheidMatch(bescheidEntries, pe.polizei, singlePolizeiCase);
-      rows = rows.concat(buildRows(pe.polizei, amEntry ? amEntry.am : null, bescheidEntry ? bescheidEntry.bescheid : null, ownSettings, currentVisSax));
+      const caseRows = buildRows(pe.polizei, amEntry ? amEntry.am : null, bescheidEntry ? bescheidEntry.bescheid : null, ownSettings, currentVisSax);
+      // Fallzugehörigkeit merken: der Ordner je Fall wird später aus den
+      // (ggf. in der Tabelle korrigierten) Werten der Hauptperson gebildet.
+      for (const r of caseRows) { r._case = pe.name; }
+      rows = rows.concat(caseRows);
     }
   } else if (amEntries.length) {
     // Kein Polizeiauftrag vorhanden, nur AM(s) -> jede AM-Datei einzeln als
@@ -2734,16 +2850,30 @@ function render() {
   }
   for (const entry of charterEntries) {
     const meta = buildCharterMeta(entry.charterHeader, steuerungEntry ? steuerungEntry.steuerung : null);
-    rows = rows.concat(buildRowsFromCharterliste(entry.charter, ownSettings, currentVisSax, meta));
+    const charterRows = buildRowsFromCharterliste(entry.charter, ownSettings, currentVisSax, meta);
+    for (const r of charterRows) r._charter = entry.name;
+    rows = rows.concat(charterRows);
   }
 
+  currentRows = rows;
+  renderFolderSection(statistikEntry, charterEntries[0] || null);
   if (!rows.length) {
     resultSection.style.display = 'none';
+    renderCaseFolderSection();
     return;
   }
 
   renderTable(rows);
   resultSection.style.display = '';
+  renderCaseFolderSection();
+}
+
+/* Nach jeder Änderung in der Tabelle die Ordner-Vorschläge neu bilden —
+   so entstehen korrigierte Ordner aus korrigierten Feldern. */
+let folderRefreshTimer = null;
+function scheduleFolderRefresh() {
+  clearTimeout(folderRefreshTimer);
+  folderRefreshTimer = setTimeout(() => { refreshCaseFolderNames(); updateFolderPreview(); }, 150);
 }
 
 /* ---------------------------------------------------------------------- */
@@ -2782,19 +2912,27 @@ function findFirstDataExcelRow(sheetRows, headerInfo) {
 // Ordnernamens (sonst nur bei der Statistik über die fortlaufende Spalte A
 // vorhanden) wird hier der Familienname verwendet, das ergibt lesbarere,
 // eindeutigere Ordnernamen als ein leerer Platzhalter.
-function extractFolderRowsFromCharter(persons, indexFrom, indexTo) {
+// Charter-Ordner aus den AKTUELLEN Tabellenzeilen der Liste — in der
+// Tabelle korrigierte Werte (Name, ZAB, Revier, P-Nummer) ergeben so direkt
+// korrigierte Ordnernamen. Als "id"-Bestandteil dient der Familienname.
+function charterTableRows() {
+  return (currentRows || []).filter(r => charterActiveEntry && r._charter);
+}
+function extractFolderRowsFromCharter(indexFrom, indexTo) {
+  const rows = charterTableRows();
   const results = [];
   const from = Math.max(1, Math.min(indexFrom, indexTo));
   const to = Math.max(indexFrom, indexTo);
+  const v = (r, k) => (r[k] && r[k].value ? String(r[k].value).trim() : '');
   for (let i = from; i <= to; i++) {
-    const p = persons[i - 1];
-    if (!p) continue;
+    const r = rows[i - 1];
+    if (!r) continue;
     results.push({
       excelRow: i,
-      id: p.familienname || '',
-      zab: p.zab || '',
-      pNummer: p.lfd || '',
-      zustaendigkeit: p.zustaendigkeit || '',
+      id: v(r, 'familienname'),
+      zab: v(r, 'zabNummer'),
+      pNummer: v(r, 'pNummer'),
+      zustaendigkeit: v(r, 'zustaendigkeit'),
     });
   }
   return results;
@@ -2819,13 +2957,13 @@ function renderFolderSection(statistikEntry, charterEntry) {
     folderSourceKind = 'charter';
     folderSection.style.display = '';
     folderHeading.textContent = 'Leere Ordner aus der Charter-Liste erzeugen';
-    folderIntro.innerHTML = 'Erkannt: die hochgeladene Charter-Sammelliste. Bereich wählen (Position in der Liste, 1 = erste Person) — es wird pro Person ein Ordner nach dem Muster <code>P_&lt;lfd-Nr.&gt;_ZAB_&lt;ZAB-Nummer&gt;_&lt;Zuständigkeitsbereich&gt;_&lt;Familienname&gt;</code> vorgeschlagen. Browser können nicht direkt auf ein Laufwerk zugreifen — stattdessen wird ein Skript erzeugt, das die Ordner beim Ausführen anlegt.';
+    folderIntro.innerHTML = 'Erkannt: die hochgeladene Charter-Sammelliste. Bereich wählen (Position in der Liste, 1 = erste Person) — es wird pro Person ein Ordner nach dem Muster <code>P_&lt;lfd-Nr.&gt;_ZAB_&lt;ZAB-Nummer&gt;_&lt;Zuständigkeitsbereich&gt;_&lt;Familienname&gt;</code> vorgeschlagen. Grundlage sind die Werte in der Tabelle oben: dort korrigierte Felder ergeben automatisch korrigierte Ordnernamen.';
     folderFromLabel.firstChild.textContent = 'Von Position in der Liste ';
     folderToLabel.firstChild.textContent = 'Bis Position in der Liste ';
     folderColHeader.textContent = 'Position';
     if (!folderRowFromInput.value && !folderRowToInput.value) {
       folderRowFromInput.value = 1;
-      folderRowToInput.value = charterActiveEntry.charter.length;
+      folderRowToInput.value = charterTableRows().length || charterActiveEntry.charter.length;
     }
   } else {
     folderSection.style.display = 'none';
@@ -2847,7 +2985,7 @@ function updateFolderPreview() {
   }
   currentFolderRows = folderSourceKind === 'statistik'
     ? extractFolderRows(statistikActiveEntry.statistikRows, statistikActiveEntry.statistikHeader, from, to)
-    : extractFolderRowsFromCharter(charterActiveEntry.charter, from, to);
+    : extractFolderRowsFromCharter(from, to);
   for (const row of currentFolderRows) {
     const tr = document.createElement('tr');
     const tdRow = document.createElement('td');
@@ -2875,11 +3013,13 @@ function downloadTextFile(filename, content) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 document.getElementById('downloadBatBtn').addEventListener('click', () => {
+  updateFolderPreview();
   if (!currentFolderRows.length) { folderStatus.textContent = 'Keine Zeilen im gewählten Bereich'; return; }
   downloadTextFile('ordner_erstellen.bat', generateBatScript(currentFolderRows, folderTargetPathInput.value.trim()));
   folderStatus.textContent = `${currentFolderRows.length} Ordner im .bat-Skript vorbereitet`;
 });
 document.getElementById('downloadShBtn').addEventListener('click', () => {
+  updateFolderPreview();
   if (!currentFolderRows.length) { folderStatus.textContent = 'Keine Zeilen im gewählten Bereich'; return; }
   downloadTextFile('ordner_erstellen.sh', generateShScript(currentFolderRows, folderTargetPathInput.value.trim()));
   folderStatus.textContent = `${currentFolderRows.length} Ordner im .sh-Skript vorbereitet`;
@@ -2898,6 +3038,7 @@ if (!window.showDirectoryPicker) {
   createFoldersHint.innerHTML = '<strong>Dieser Browser unterstützt die direkte Ordner-Erstellung nicht</strong> (benötigt aktuelles Chrome/Edge). Bitte stattdessen eines der Skripte unten verwenden.';
 }
 createFoldersBtn.addEventListener('click', async () => {
+  updateFolderPreview();
   if (!currentFolderRows.length) { folderStatus.textContent = 'Keine Zeilen im gewählten Bereich'; return; }
   let dirHandle;
   try {
@@ -2938,16 +3079,26 @@ const createCaseFoldersBtn = document.getElementById('createCaseFoldersBtn');
 const createCaseFoldersHint = document.getElementById('createCaseFoldersHint');
 let currentCaseFolders = [];
 
-function renderCaseFolderSection(polizeiEntries) {
-  currentCaseFolders = polizeiEntries
-    .filter(pe => pe.polizei && pe.polizei.hauptFamilienname)
-    .map(pe => ({
-      fileName: pe.name,
-      familienname: (pe.polizei.hauptFamilienname || '').toUpperCase(),
-      datum: formatDateYYMMDD(pe.polizei.abschiebedatum),
-      zab: pe.polizei.zabNummer || '',
-      overrideName: null,
-    }));
+/* Ordner je Fall aus den aktuellen Tabellenzeilen (erste Zeile des Falls =
+   Hauptperson) — Korrekturen in der Tabelle fließen so direkt in den
+   Ordnernamen ein. Ein von Hand geänderter Ordnername bleibt erhalten. */
+const caseFolderOverrides = new Map(); // Fall (Dateiname) -> manueller Ordnername
+function computeCaseFolders() {
+  const byCase = new Map();
+  for (const r of currentRows || []) {
+    if (!r._case || byCase.has(r._case)) continue;
+    byCase.set(r._case, r);
+  }
+  return [...byCase.entries()].map(([fileName, r]) => ({
+    fileName,
+    familienname: (r.familienname.value || '').trim().toUpperCase(),
+    datum: formatDateYYMMDD(r.abschiebedatum.value),
+    zab: (r.zabNummer.value || '').trim(),
+    overrideName: caseFolderOverrides.has(fileName) ? caseFolderOverrides.get(fileName) : null,
+  }));
+}
+function renderCaseFolderSection() {
+  currentCaseFolders = computeCaseFolders();
 
   if (!currentCaseFolders.length) {
     caseFolderBox.style.display = 'none';
@@ -2958,23 +3109,41 @@ function renderCaseFolderSection(polizeiEntries) {
   caseFolderRowsEl.innerHTML = '';
   for (const c of currentCaseFolders) {
     const tr = document.createElement('tr');
+    tr.dataset.case = c.fileName;
     const tdFile = document.createElement('td');
     tdFile.textContent = c.fileName;
     tdFile.style.padding = '.4rem .5rem';
     tr.appendChild(tdFile);
 
     const tdName = document.createElement('td');
-    const missing = !c.datum || !c.familienname || !c.zab;
-    if (missing) { tdName.className = 'missing'; tdName.title = 'Mindestens ein Wert (Abschiebedatum/Familienname/ZAB-Nummer) fehlt oder konnte nicht erkannt werden — bitte hier direkt korrigieren.'; }
     const val = document.createElement('div');
     val.className = 'cellval';
     val.contentEditable = 'true';
-    val.textContent = buildCaseFolderName(c);
-    val.addEventListener('input', () => { c.overrideName = val.textContent; });
+    val.addEventListener('input', () => {
+      c.overrideName = val.textContent;
+      caseFolderOverrides.set(c.fileName, val.textContent);
+    });
     tdName.appendChild(val);
     tr.appendChild(tdName);
-
     caseFolderRowsEl.appendChild(tr);
+  }
+  refreshCaseFolderNames();
+}
+// Nur die Namen aktualisieren (Tabelle nicht neu aufbauen, damit ein gerade
+// bearbeitetes Feld den Fokus behält).
+function refreshCaseFolderNames() {
+  const fresh = computeCaseFolders();
+  if (fresh.length !== currentCaseFolders.length) { renderCaseFolderSection(); return; }
+  currentCaseFolders = fresh;
+  for (const c of currentCaseFolders) {
+    const tr = caseFolderRowsEl.querySelector(`tr[data-case="${CSS.escape(c.fileName)}"]`);
+    if (!tr) continue;
+    const td = tr.children[1];
+    const val = td.querySelector('.cellval');
+    if (document.activeElement !== val) val.textContent = buildCaseFolderName(c);
+    const missing = !c.overrideName && (!c.datum || !c.familienname || !c.zab);
+    td.className = missing ? 'missing' : (c.overrideName ? 'own' : '');
+    td.title = missing ? 'Mindestens ein Wert (Abschiebedatum/Familienname/ZAB-Nummer) fehlt — in der Tabelle oben ergänzen oder hier direkt korrigieren.' : '';
   }
   caseFolderStatus.textContent = `${currentCaseFolders.length} Ordner werden vorgeschlagen`;
 }
@@ -2985,6 +3154,7 @@ if (!window.showDirectoryPicker) {
   createCaseFoldersHint.innerHTML = '<strong>Dieser Browser unterstützt die direkte Ordner-Erstellung nicht</strong> (benötigt aktuelles Chrome/Edge). Bitte stattdessen eines der Skripte unten verwenden.';
 }
 createCaseFoldersBtn.addEventListener('click', async () => {
+  refreshCaseFolderNames();
   if (!currentCaseFolders.length) { caseFolderStatus.textContent = 'Kein Polizeiauftrag erkannt'; return; }
   let dirHandle;
   try {
@@ -3011,15 +3181,35 @@ createCaseFoldersBtn.addEventListener('click', async () => {
   caseFolderStatus.textContent = `${created} Ordner neu angelegt, ${existed} bereits vorhanden übersprungen` + (failed ? `, ${failed} fehlgeschlagen` : '') + '.';
 });
 document.getElementById('downloadCaseBatBtn').addEventListener('click', () => {
+  refreshCaseFolderNames();
   if (!currentCaseFolders.length) { caseFolderStatus.textContent = 'Kein Polizeiauftrag erkannt'; return; }
   downloadTextFile('ordner_erstellen.bat', generateBatScript(currentCaseFolders, '', buildCaseFolderName));
   caseFolderStatus.textContent = `${currentCaseFolders.length} Ordner im .bat-Skript vorbereitet`;
 });
 document.getElementById('downloadCaseShBtn').addEventListener('click', () => {
+  refreshCaseFolderNames();
   if (!currentCaseFolders.length) { caseFolderStatus.textContent = 'Kein Polizeiauftrag erkannt'; return; }
   downloadTextFile('ordner_erstellen.sh', generateShScript(currentCaseFolders, '', buildCaseFolderName));
   caseFolderStatus.textContent = `${currentCaseFolders.length} Ordner im .sh-Skript vorbereitet`;
 });
+
+/* Nach einer Änderung in der Tabelle: Ordner-Vorschläge nachziehen; bei
+   geänderter PLZ das Revier neu ableiten, solange es nicht von Hand
+   gesetzt wurde. */
+function onCellEdited(row, key, tr) {
+  row._edited = row._edited || new Set();
+  row._edited.add(key);
+  if (key === 'wohnortPlzOrt' && !row._edited.has('zustaendigkeit')) {
+    const rev = revierForPlz(row.wohnortPlzOrt.value);
+    if (rev && rev !== row.zustaendigkeit.value) {
+      row.zustaendigkeit = { value: rev, state: 'inferred' };
+      const td = tr.querySelector('td[data-key="zustaendigkeit"]');
+      const cv = td && td.querySelector('.cellval');
+      if (cv) { cv.textContent = rev; td.className = 'inferred'; }
+    }
+  }
+  scheduleFolderRefresh();
+}
 
 function renderTable(rows) {
   currentRows = rows;
@@ -3101,7 +3291,7 @@ function renderTable(rows) {
           o.selected = true;
           select.appendChild(o);
         }
-        select.addEventListener('change', () => { row[col.key].value = select.value; });
+        select.addEventListener('change', () => { row[col.key].value = select.value; onCellEdited(row, col.key, tr); });
         inner.appendChild(select);
         copyBtn.addEventListener('click', async e => {
           e.stopPropagation();
@@ -3113,7 +3303,7 @@ function renderTable(rows) {
         val.className = 'cellval';
         val.contentEditable = 'true';
         val.textContent = cellData.value;
-        val.addEventListener('input', () => { row[col.key].value = val.textContent; });
+        val.addEventListener('input', () => { row[col.key].value = val.textContent; onCellEdited(row, col.key, tr); });
         inner.appendChild(val);
         copyBtn.addEventListener('click', async e => {
           e.stopPropagation();
@@ -3186,6 +3376,7 @@ document.getElementById('deleteSelectedBtn').addEventListener('click', () => {
   if (!selectedIdx.length) { copyStatus.textContent = 'Keine Zeile ausgewählt'; return; }
   selectedIdx.sort((a, b) => b - a).forEach(i => currentRows.splice(i, 1));
   renderTable(currentRows);
+  scheduleFolderRefresh();
   copyStatus.textContent = `${selectedIdx.length} Zeile(n) gelöscht`;
 });
 /* Dieselbe Person kann mehrfach in der Tabelle stehen (z.B. aus Polizei-
@@ -3239,6 +3430,7 @@ document.getElementById('mergeDupBtn').addEventListener('click', () => {
   const rows = currentRows || [];
   const r = mergeDuplicatePersons(rows);
   renderTable(rows);
+  scheduleFolderRefresh();
   copyStatus.textContent = r.groups
     ? `${r.groups} doppelte Person(en) gefunden — ${r.filled} leere Feld(er) gegenseitig ergänzt (gelb = bitte prüfen). Überzählige Zeilen bei Bedarf auswählen und löschen.`
     : 'Keine doppelten Personen gefunden';
@@ -3251,6 +3443,9 @@ document.getElementById('resetBtn').addEventListener('click', () => {
   uploadedFiles.forEach(f => URL.revokeObjectURL(f.url));
   uploadedFiles = [];
   previewArea.innerHTML = '';
+  caseFolderOverrides.clear();
+  folderRowFromInput.value = '';
+  folderRowToInput.value = '';
   copyStatus.textContent = '';
   render();
 });
