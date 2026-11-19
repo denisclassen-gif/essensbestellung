@@ -5,129 +5,226 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Polizeiauftrag/AM → Excel-Konverter</title>
 <style>
+  /* Gestaltung angelehnt an die GEAS-&-Rückführung-App (gleiche Farben,
+     Glas-Karten, farbige Symbol-Kacheln, Seitenleiste). Bewusst nur hell. */
   :root {
-    --bg: #f7f7f5;
+    --bg: #f2f3f5;
     --card: #ffffff;
-    --text: #1c1c1a;
-    --muted: #5c5c56;
-    --line: #dcdcd6;
-    --accent: #2f6f4e;
-    --accent-dark: #1f4d36;
-    --extracted: #eaf5ee;
-    --inferred: #fff6e0;
+    --text: #15171a;
+    --muted: #6b7078;
+    --faint: #9aa0a8;
+    --line: rgba(20, 24, 28, 0.10);
+    --line-strong: rgba(20, 24, 28, 0.16);
+    --glass: rgba(255, 255, 255, 0.72);
+    --glass-strong: rgba(255, 255, 255, 0.9);
+    --shadow: 0 10px 30px rgba(15, 30, 35, 0.08), 0 2px 6px rgba(15, 30, 35, 0.05);
+    --green: #006b5c;
+    --deep: #003d35;
+    --mint: #61c7b0;
+    --amber: #ffbd47;
+    --coral: #ff5c5e;
+    --violet: #5a57d6;
+    --blue: #2f7fd6;
+    --accent: #006b5c;
+    --accent-dark: #003d35;
+    --extracted: #e6f4ef;
+    --inferred: #fff4dc;
     --inferred-border: #e0b34d;
-    --missing: #fbeceb;
-    --missing-border: #d98a84;
+    --missing: #fdeaea;
+    --missing-border: #e39a95;
     --own: #e8f0fb;
     --own-border: #6c93c7;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #16171a;
-      --card: #1f2126;
-      --text: #ececea;
-      --muted: #a3a39c;
-      --line: #33353b;
-      --accent: #7fc4a0;
-      --accent-dark: #a9dcc1;
-      --extracted: #1c2c22;
-      --inferred: #332c15;
-      --inferred-border: #7a6323;
-      --missing: #341f1e;
-      --missing-border: #7a3a35;
-      --own: #16232f;
-      --own-border: #4a72a6;
-    }
+    --radius: 22px;
+    --smooth: cubic-bezier(0.22, 1, 0.36, 1);
   }
   * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
   body {
-    margin: 0;
-    padding: 1.5rem 1rem 4rem;
-    background: var(--bg);
-    color: var(--text);
-    font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
   }
-  main { max-width: 78rem; margin: 0 auto; }
-  h1 { font-size: 1.5rem; margin: 0 0 .25rem; }
-  h2 { font-size: 1.05rem; margin: 0 0 .75rem; }
-  p.sub { color: var(--muted); margin: 0 0 1.5rem; }
+  /* weiche Farbflecken im Hintergrund wie in der GEAS-App */
+  body::before {
+    content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background:
+      radial-gradient(40rem 30rem at 85% 20%, rgba(97, 199, 176, 0.22), transparent 70%),
+      radial-gradient(30rem 24rem at 15% 85%, rgba(255, 189, 71, 0.14), transparent 70%),
+      radial-gradient(26rem 20rem at 60% 100%, rgba(90, 87, 214, 0.08), transparent 70%);
+  }
+
+  .app { display: grid; grid-template-columns: 250px minmax(0, 1fr); min-height: 100vh; }
+
+  /* ---------- Seitenleiste ---------- */
+  .side {
+    position: sticky; top: 0; height: 100vh; overflow-y: auto;
+    padding: 28px 14px 20px; display: flex; flex-direction: column; gap: 6px;
+    background: rgba(255, 255, 255, 0.55); border-right: 1px solid var(--line);
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  }
+  .brand { padding: 0 8px 18px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .brand .logo { width: 46px; height: 46px; margin-bottom: 12px; }
+  .brand b { display: block; color: var(--green); font-size: 17px; line-height: 1.25; }
+  .brand small { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.35; margin-top: 4px; }
+  .side nav { display: flex; flex-direction: column; gap: 4px; }
+  .side nav a {
+    display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 14px;
+    color: #3c4148; text-decoration: none; font-weight: 600; font-size: 15px;
+    transition: background .2s var(--smooth), color .2s;
+  }
+  .side nav a svg { width: 20px; height: 20px; flex: none; color: var(--muted); }
+  .side nav a:hover { background: rgba(0, 107, 92, 0.08); color: var(--green); }
+  .side nav a:hover svg { color: var(--green); }
+  .side nav a.active { background: rgba(0, 107, 92, 0.13); color: var(--green); }
+  .side nav a.active svg { color: var(--green); }
+  .side .privacy {
+    margin-top: auto; padding: 14px; border-radius: 16px; font-size: 12.5px; line-height: 1.45; color: #2e4a44;
+    background: linear-gradient(135deg, rgba(97, 199, 176, 0.18), rgba(0, 107, 92, 0.08));
+    border: 1px solid rgba(0, 107, 92, 0.15);
+  }
+  .side .privacy b { display: block; color: var(--green); margin-bottom: 3px; font-size: 13px; }
+
+  /* ---------- Kopfbereich ---------- */
+  .content { min-width: 0; }
+  .hero {
+    position: relative; overflow: hidden; color: #fff;
+    padding: 56px 40px 92px;
+    background: linear-gradient(135deg, #075c50, #003d35 55%, #08242a);
+  }
+  .hero::after {
+    content: ""; position: absolute; right: -90px; top: -110px; width: 360px; height: 360px;
+    border-radius: 50%; border: 46px solid rgba(255, 255, 255, 0.05);
+  }
+  .hero .logo { width: 58px; height: 58px; margin-bottom: 16px; }
+  .hero h1 { margin: 0; font-size: 36px; line-height: 1.12; letter-spacing: -0.02em; font-weight: 800; }
+  .hero p { margin: 10px 0 0; max-width: 46rem; color: rgba(255, 255, 255, 0.78); font-size: 16px; }
+  .hero .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  .hero .chip {
+    font-size: 12.5px; font-weight: 600; padding: 6px 12px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.16);
+  }
+  .wrap { max-width: 1240px; margin: -64px auto 0; padding: 0 28px 48px; position: relative; }
+
+  /* ---------- Karten ---------- */
   section {
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    padding: 1.25rem 1.4rem;
-    margin-bottom: 1.25rem;
+    background: var(--glass); border: 1px solid rgba(255, 255, 255, 0.8); border-radius: var(--radius);
+    box-shadow: var(--shadow); padding: 24px 26px; margin-bottom: 20px;
+    backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    scroll-margin-top: 16px;
   }
-  .notice {
-    display: flex; gap: .6rem; align-items: flex-start;
-    background: var(--extracted); border: 1px solid var(--accent);
-    border-radius: 10px; padding: .8rem 1rem; margin-bottom: 1.25rem; font-size: .9rem;
+  .cardHead { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+  .cardHead h2 { margin: 0; font-size: 20px; letter-spacing: -0.01em; }
+  .cardHead .step { display: block; font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 1px; }
+  .ico {
+    width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; flex: none; color: #fff;
+    background: linear-gradient(135deg, var(--c1), var(--c2)); box-shadow: 0 4px 12px var(--cs);
   }
-  .notice b { color: var(--accent-dark); }
+  .ico svg { width: 22px; height: 22px; }
+  .ico.green  { --c1: #0a7a68; --c2: #004f44; --cs: rgba(0, 107, 92, .3); }
+  .ico.blue   { --c1: #4a95e6; --c2: #1f5fb0; --cs: rgba(47, 127, 214, .3); }
+  .ico.amber  { --c1: #ffc65c; --c2: #e8920c; --cs: rgba(232, 146, 12, .3); }
+  .ico.violet { --c1: #7b78ea; --c2: #4441b8; --cs: rgba(90, 87, 214, .3); }
+  .ico.coral  { --c1: #ff7a6b; --c2: #e0433e; --cs: rgba(224, 67, 62, .3); }
+  .subcard {
+    background: var(--glass-strong); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; margin: 16px 0;
+  }
+  .subcard h3 { margin: 0 0 4px; font-size: 16px; display: flex; align-items: center; gap: 10px; }
+  .subcard h3 .ico { width: 32px; height: 32px; border-radius: 10px; }
+  .subcard h3 .ico svg { width: 17px; height: 17px; }
 
+  /* ---------- Upload ---------- */
   #dropzone {
-    border: 2px dashed var(--line);
-    border-radius: 10px;
-    padding: 2rem 1rem;
-    text-align: center;
-    color: var(--muted);
-    cursor: pointer;
-    transition: border-color .15s, background .15s;
+    border: 2px dashed rgba(0, 107, 92, 0.28); border-radius: 20px; padding: 34px 20px; text-align: center;
+    color: var(--muted); cursor: pointer; background: rgba(255, 255, 255, 0.6);
+    transition: border-color .2s, background .2s, transform .2s var(--smooth);
   }
-  #dropzone.dragover { border-color: var(--accent); background: var(--extracted); }
-  #dropzone strong { color: var(--text); }
+  #dropzone:hover { border-color: var(--green); background: rgba(230, 244, 239, 0.7); }
+  #dropzone.dragover { border-color: var(--green); background: var(--extracted); transform: scale(1.01); }
+  #dropzone .dzIcon { width: 52px; height: 52px; margin: 0 auto 10px; border-radius: 16px; display: grid; place-items: center; color: var(--green); background: rgba(0, 107, 92, 0.1); }
+  #dropzone .dzIcon svg { width: 26px; height: 26px; }
+  #dropzone strong { color: var(--text); font-size: 17px; }
+  #dropzone .types { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 12px 0 6px; }
+  #dropzone .types span { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: #fff; border: 1px solid var(--line); color: #3c4148; }
   #fileInput { display: none; }
+  .ocrStatus {
+    margin: 14px 0 0; padding: 12px 16px; border-radius: 14px; font-size: 14px; font-weight: 600; color: #6a4a00;
+    background: var(--inferred); border: 1px solid var(--inferred-border);
+  }
+  .ocrStatus[hidden] { display: none; }
 
-  #fileList { list-style: none; padding: 0; margin: 1rem 0 0; display: flex; flex-direction: column; gap: .5rem; }
+  #fileList { list-style: none; padding: 0; margin: 14px 0 0; display: flex; flex-direction: column; gap: 8px; }
   #fileList li {
-    display: flex; align-items: center; gap: .6rem; flex-wrap: wrap;
-    border: 1px solid var(--line); border-radius: 8px; padding: .5rem .75rem; font-size: .875rem;
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px 10px 14px;
+    border-radius: 14px; background: #fff; border: 1px solid var(--line); font-size: 14px;
   }
-  .badge { padding: .15rem .55rem; border-radius: 999px; font-size: .75rem; font-weight: 600; white-space: nowrap; }
-  .badge.ok { background: var(--extracted); color: var(--accent-dark); border: 1px solid var(--accent); }
-  .badge.unknown { background: var(--missing); color: #a33; border: 1px solid var(--missing-border); }
-  .filename { flex: 1; min-width: 12rem; word-break: break-all; }
-  .fileActions { display: flex; gap: .4rem; }
-  .fileActions button, .toolbar button, .rowActions button {
-    font-size: .8rem; padding: .3rem .6rem; border-radius: 6px; border: 1px solid var(--line);
-    background: transparent; color: var(--text); cursor: pointer;
+  .badge { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .badge.ok { background: var(--extracted); color: var(--green); }
+  .badge.unknown { background: var(--missing); color: #b3342f; }
+  .filename { flex: 1; min-width: 12rem; word-break: break-all; color: #3c4148; }
+  .fileActions { display: flex; gap: 6px; }
+
+  /* ---------- Buttons ---------- */
+  button { font: inherit; }
+  .fileActions button, .toolbar button, .rowActions button, .modalActions button {
+    font-size: 13.5px; font-weight: 600; padding: 9px 14px; border-radius: 12px; cursor: pointer;
+    border: 1px solid var(--line-strong); background: #fff; color: #2c3036;
+    transition: border-color .15s, color .15s, background .15s, transform .15s var(--smooth), box-shadow .15s;
   }
-  .fileActions button:hover, .toolbar button:hover, .rowActions button:hover { border-color: var(--accent); color: var(--accent-dark); }
+  .fileActions button { padding: 6px 11px; font-size: 12.5px; border-radius: 10px; }
+  .fileActions button:hover, .toolbar button:hover, .rowActions button:hover, .modalActions button:hover {
+    border-color: var(--green); color: var(--green);
+  }
+  .toolbar button.primary, .modalActions button.primary {
+    border: 0; color: #fff; padding: 11px 18px;
+    background: linear-gradient(135deg, #0a7a68, #004f44); box-shadow: 0 6px 16px rgba(0, 107, 92, .28);
+  }
+  .toolbar button.primary:hover, .modalActions button.primary:hover { color: #fff; transform: translateY(-1px); box-shadow: 0 8px 20px rgba(0, 107, 92, .34); }
+  .toolbar button.accent { border-color: rgba(90, 87, 214, .35); color: #4441b8; background: rgba(90, 87, 214, .07); }
+  .toolbar button.accent:hover { border-color: #4441b8; color: #2f2c99; }
+  .toolbar button.danger:hover { border-color: #e0433e; color: #c0312d; }
+  button:disabled { opacity: .45; cursor: not-allowed; transform: none !important; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+  .toolbar .spacer { flex: 1; }
+  .toolbar .status { font-size: 13.5px; color: var(--muted); flex-basis: 100%; min-height: 1.2em; }
+  .toolbar .status:empty { display: none; }
 
-  #previewArea { margin-top: .75rem; }
-  #previewArea iframe { width: 100%; height: 70vh; border: 1px solid var(--line); border-radius: 8px; }
-
-  .toolbar { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; margin-bottom: 1rem; }
-  .toolbar button.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
-  .toolbar button.primary:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
-  .toolbar .status { font-size: .85rem; color: var(--muted); }
-
-  .legend { display: flex; gap: 1rem; flex-wrap: wrap; font-size: .8rem; color: var(--muted); margin-bottom: .75rem; }
-  .legend span { display: inline-flex; align-items: center; gap: .35rem; }
-  .swatch { width: .8rem; height: .8rem; border-radius: 3px; display: inline-block; }
-  .swatch.extracted { background: var(--extracted); border: 1px solid var(--accent); }
+  .legend { display: flex; gap: 8px; flex-wrap: wrap; font-size: 12.5px; color: #3c4148; margin-bottom: 14px; }
+  .legend > span { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: #fff; border: 1px solid var(--line); }
+  .swatch { width: 11px; height: 11px; border-radius: 4px; display: inline-block; }
+  .swatch.extracted { background: var(--extracted); border: 1px solid var(--green); }
   .swatch.inferred { background: var(--inferred); border: 1px solid var(--inferred-border); }
   .swatch.missing { background: var(--missing); border: 1px solid var(--missing-border); }
   .swatch.own { background: var(--own); border: 1px solid var(--own-border); }
 
-  .settingsRow { display: flex; gap: 1rem; flex-wrap: wrap; }
-  .settingsRow label { flex: 1; min-width: 14rem; font-size: .85rem; color: var(--muted); }
+  .settingsRow { display: flex; gap: 14px; flex-wrap: wrap; }
+  .settingsRow label { flex: 1; min-width: 14rem; font-size: 13px; font-weight: 600; color: var(--muted); }
   .settingsRow input {
-    display: block; width: 100%; margin-top: .3rem; padding: .5rem .6rem;
-    border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text);
-    font-size: .9rem;
+    display: block; width: 100%; margin-top: 6px; padding: 11px 13px;
+    border: 1px solid var(--line-strong); border-radius: 12px; background: #fff; color: var(--text); font-size: 15px;
+    transition: border-color .15s, box-shadow .15s;
   }
+  .settingsRow input:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 4px rgba(0, 107, 92, .12); }
 
+  details.tips { margin: 4px 0 14px; }
+  details.tips > summary, details > summary.hint {
+    cursor: pointer; font-size: 13.5px; font-weight: 600; color: var(--green); list-style: none;
+  }
+  details.tips > summary::-webkit-details-marker, details > summary.hint::-webkit-details-marker { display: none; }
+  details.tips > summary::before, details > summary.hint::before { content: "›"; display: inline-block; margin-right: 6px; transition: transform .2s; }
+  details[open].tips > summary::before, details[open] > summary.hint::before { transform: rotate(90deg); }
+  details.tips .hint { padding-left: 14px; }
+
+  /* ---------- Tabellen ---------- */
   /* Genug Abstand unter der letzten Tabellenzeile zur horizontalen
      Scrollleiste lassen — sonst lässt sich die unterste Zeile (Dropdowns,
      Kopier-Buttons) kaum noch anklicken, ohne versehentlich die
      Scrollleiste zu treffen. */
-  .tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; padding-bottom: .6rem; }
-  table { border-collapse: collapse; width: 100%; font-size: .82rem; }
+  .tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 16px; padding-bottom: .6rem; background: #fff; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
   thead th {
-    position: sticky; top: 0; background: var(--card); z-index: 1;
-    border-bottom: 2px solid var(--line); padding: .5rem .6rem; text-align: left;
-    white-space: nowrap; font-weight: 600;
+    position: sticky; top: 0; background: #f7f8f9; z-index: 1; color: #3c4148;
+    border-bottom: 1px solid var(--line-strong); padding: 10px 10px; text-align: left;
+    white-space: nowrap; font-weight: 700; font-size: 12px;
   }
   tbody td {
     border-bottom: 1px solid var(--line); border-right: 1px solid var(--line);
@@ -135,92 +232,134 @@
   }
   .cellinner { display: flex; align-items: stretch; }
   .cellinner > .cellval, .cellinner > select.cellselect { flex: 1 1 auto; min-width: 0; }
-  .cellval {
-    padding: .4rem .5rem; outline: none; white-space: nowrap; min-height: 1.6em;
-  }
-  .cellval:focus { background: var(--extracted); white-space: normal; }
+  .cellval { padding: 8px 9px; outline: none; white-space: nowrap; min-height: 1.6em; }
+  .cellval:focus { background: #fff; box-shadow: inset 0 0 0 2px var(--green); white-space: normal; }
   td.extracted { background: var(--extracted); }
   td.inferred { background: var(--inferred); }
   td.missing { background: var(--missing); }
   td.own { background: var(--own); }
-  td.rowlabel { position: sticky; left: 2.4rem; background: var(--card); font-weight: 600; border-right: 2px solid var(--line); white-space: nowrap; padding: .4rem .6rem; }
-  td.rowcheck, th.rowcheck { position: sticky; left: 0; background: var(--card); z-index: 2; text-align: center; width: 2.4rem; min-width: 2.4rem; padding: .4rem; border-right: 1px solid var(--line); }
-  td.rowcheck input, th.rowcheck input { width: 1rem; height: 1rem; cursor: pointer; }
+  td.rowlabel { position: sticky; left: 2.6rem; background: #fff; font-weight: 700; border-right: 1px solid var(--line-strong); white-space: nowrap; padding: 8px 10px; }
+  td.rowcheck, th.rowcheck { position: sticky; left: 0; background: #fff; z-index: 2; text-align: center; width: 2.6rem; min-width: 2.6rem; padding: 8px; border-right: 1px solid var(--line); }
+  th.rowcheck { background: #f7f8f9; }
+  td.rowcheck input, th.rowcheck input { width: 16px; height: 16px; cursor: pointer; accent-color: var(--green); }
+  tr.dupRow td.rowlabel { box-shadow: inset 3px 0 0 #5a57d6; }
+  .dupTag { margin-left: 8px; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: rgba(90, 87, 214, .12); color: #4441b8; }
 
   select.cellselect {
-    width: 100%; border: none; background: var(--card); color: var(--text);
-    font-size: .82rem; padding: .4rem .3rem .4rem .5rem;
+    width: 100%; border: none; background: transparent; color: var(--text);
+    font-size: 13px; padding: 8px 4px 8px 8px;
   }
-  /* Fixe helle Popup-Farben, unabhängig vom Theme: verhindert helle Schrift auf hellem
-     Grund (oder umgekehrt) in der vom Betriebssystem gezeichneten Optionsliste. */
+  /* Fixe helle Popup-Farben in der vom Betriebssystem gezeichneten Optionsliste. */
   select.cellselect option { background: #ffffff; color: #1c1c1a; }
 
   /* Der Kopier-Button ist ein eigenes Flex-Element neben dem Feld (nicht
      mehr absolut darüber positioniert) — so kann er das Dropdown-Feld
      nie mehr verdecken oder dessen Klicks abfangen. */
   .cellcopy {
-    flex: 0 0 auto; align-self: center;
-    margin: 0 .3rem 0 0;
-    font-size: .75rem; line-height: 1; padding: .15rem .3rem;
-    border: 1px solid var(--line); border-radius: 4px;
-    background: var(--card); color: var(--muted); cursor: pointer;
+    flex: 0 0 auto; align-self: center; margin: 0 5px 0 0;
+    font-size: 12px; line-height: 1; padding: 4px 6px;
+    border: 1px solid var(--line-strong); border-radius: 7px;
+    background: #fff; color: var(--muted); cursor: pointer;
     opacity: 0; transition: opacity .1s;
   }
   tbody td:hover .cellcopy, tbody td:focus-within .cellcopy { opacity: 1; }
-  .cellcopy:hover { color: var(--accent-dark); border-color: var(--accent); }
+  .cellcopy:hover { color: var(--green); border-color: var(--green); }
 
-  footer { color: var(--muted); font-size: .8rem; text-align: center; margin-top: 2rem; }
-  .hint { font-size: .8rem; color: var(--muted); margin-top: .5rem; }
-  code { background: var(--extracted); padding: .1rem .35rem; border-radius: 4px; }
+  #previewArea { margin-top: 12px; }
+  #previewArea iframe { width: 100%; height: 70vh; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
 
+  footer { color: var(--faint); font-size: 12.5px; text-align: center; margin-top: 28px; }
+  .hint { font-size: 13px; color: var(--muted); margin: 8px 0 0; line-height: 1.5; }
+  code { background: rgba(0, 107, 92, 0.08); color: var(--deep); padding: 1px 6px; border-radius: 6px; font-size: .92em; }
+
+  /* ---------- Dialog ---------- */
   .modalOverlay {
-    position: fixed; inset: 0; background: rgba(0,0,0,.5);
-    display: flex; align-items: center; justify-content: center; padding: 1rem; z-index: 100;
+    position: fixed; inset: 0; background: rgba(8, 36, 42, .45);
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 100;
   }
   .modalOverlay[hidden] { display: none; }
   .modalBox {
-    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
-    padding: 1.5rem; max-width: 28rem; width: 100%; box-shadow: 0 10px 40px rgba(0,0,0,.3);
+    background: #f6f7f8; border-radius: 26px; padding: 26px; max-width: 30rem; width: 100%;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, .3);
   }
-  .modalBox h3 { margin: 0 0 .5rem; font-size: 1.1rem; }
+  .modalBox h3 { margin: 0 0 6px; font-size: 21px; letter-spacing: -0.01em; }
   .modalBox input {
-    width: 100%; margin-top: .75rem; padding: .55rem .65rem;
-    border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text);
-    font-size: .95rem;
+    width: 100%; margin-top: 14px; padding: 12px 14px;
+    border: 1px solid var(--line-strong); border-radius: 12px; background: #fff; color: var(--text); font-size: 15px;
   }
-  .modalActions { display: flex; justify-content: flex-end; gap: .6rem; margin-top: 1.25rem; }
-  .modalActions button {
-    font-size: .85rem; padding: .45rem .9rem; border-radius: 6px; border: 1px solid var(--line);
-    background: transparent; color: var(--text); cursor: pointer;
+  .modalBox input:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 4px rgba(0, 107, 92, .12); }
+  .modalActions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+
+  /* ---------- schmale Fenster ---------- */
+  @media (max-width: 900px) {
+    .app { grid-template-columns: 1fr; }
+    .side { display: none; }
+    .hero { padding: 40px 20px 84px; }
+    .hero h1 { font-size: 28px; }
+    .wrap { padding: 0 14px 40px; }
+    section { padding: 20px 18px; }
   }
-  .modalActions button.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
 </style>
 </head>
 <body>
-<main>
+<div class="app" id="top">
 
-<h1>Polizeiauftrag / AM → Excel-Konverter</h1>
-<p class="sub">Polizeiauftrag (Landesdirektion Sachsen), AM/Asyl.Abschlussmitteilung (BAMF) und Steuerungsschreiben (Bundespolizeipräsidium) als PDF sowie Charter-Sammellisten als Excel hochladen, automatisch erkennen und die Felder passend zur Spaltenstruktur der Statistik-Excel zum Kopieren aufbereiten.</p>
+<aside class="side">
+  <div class="brand">
+    <svg viewBox="0 0 64 64" class="logo" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0a7a68"/><stop offset="1" stop-color="#003d35"/></linearGradient></defs><path d="M32 4 9 12v18c0 15 10 26 23 30 13-4 23-15 23-30V12L32 4Z" fill="url(#lg)" stroke="#fff" stroke-width="2.5"/><path d="M22 23h20M22 31h20M22 39h13" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/><circle cx="44" cy="40" r="5" fill="#ffbd47"/></svg>
+    <b>Polizeiauftrag-Konverter</b>
+    <small>Ausländerstatistik · Referat 2<br>Polizeidirektion Leipzig</small>
+  </div>
+  <nav>
+    <a href="#top" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h14V10"/></svg>Start</a>
+    <a href="#upload"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="m6 10 6-6 6 6"/><path d="M4 20h16"/></svg>Dateien</a>
+    <a href="#own"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Eigene Angaben</a>
+    <a href="#resultSection"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg>Erkannte Daten</a>
+    <a href="#folderSection"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>Ordner</a>
+  </nav>
+  <div class="privacy"><b>🔒 100 % lokal</b>Alle Dateien werden nur auf diesem Rechner ausgelesen — kein Upload, funktioniert offline.</div>
+</aside>
 
-<div class="notice">
-  <span>🔒</span>
-  <span><b>Alles bleibt lokal im Browser.</b> PDFs und Excel-Dateien werden ausschließlich auf diesem Rechner mit JavaScript ausgelesen (pdf.js und SheetJS, beide lokal eingebunden). Es findet kein Upload an einen Server statt — auch nicht an Anthropic/Claude. Die Seite funktioniert ohne Internetverbindung. Die hochgeladene Excel-Datei wird nur gelesen, nie verändert oder zurückgeschrieben.</span>
-</div>
+<div class="content">
+<header class="hero">
+  <svg viewBox="0 0 64 64" class="logo" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0a7a68"/><stop offset="1" stop-color="#003d35"/></linearGradient></defs><path d="M32 4 9 12v18c0 15 10 26 23 30 13-4 23-15 23-30V12L32 4Z" fill="url(#lg)" stroke="#fff" stroke-width="2.5"/><path d="M22 23h20M22 31h20M22 39h13" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/><circle cx="44" cy="40" r="5" fill="#ffbd47"/></svg>
+  <h1>Polizeiauftrag → Ausländerstatistik</h1>
+  <p>Polizeiaufträge, Botschaftsvorführungen, AM/Abschlussmitteilungen, BAMF-Bescheide, Steuerungsschreiben und Charter-Listen einlesen — die Felder erscheinen passend zur Spaltenstruktur der Statistik-Excel zum Kopieren.</p>
+  <div class="chips">
+    <span class="chip">Automatische Typ-Erkennung</span>
+    <span class="chip">Texterkennung für Scans</span>
+    <span class="chip">Ordner pro Fall</span>
+    <span class="chip">Offline · ohne Upload</span>
+  </div>
+</header>
 
-<section>
-  <h2>1. Dateien hochladen</h2>
+<main class="wrap">
+
+<section id="upload">
+  <div class="cardHead">
+    <div class="ico green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="m6 10 6-6 6 6"/><path d="M4 20h16"/></svg></div>
+    <div><span class="step">Schritt 1</span><h2>Dateien hochladen</h2></div>
+  </div>
   <div id="dropzone">
+    <div class="dzIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z"/><path d="M14 3v6h6"/><path d="M8 13h8M8 17h5"/></svg></div>
     <div><strong>Dateien hierher ziehen</strong> oder klicken zum Auswählen</div>
-    <div class="hint">Polizeiauftrag-, AM- und Steuerungsschreiben-PDFs sowie Charter-Sammellisten und die Ausländerstatistik selbst (.xlsx) können zusammen oder einzeln hochgeladen werden — Typ und Format werden automatisch erkannt. Flug-/Übergabedaten aus Charter-Titelzeile und Steuerungsschreiben werden bei gemeinsamem Upload automatisch zusammengeführt. Die Ausländerstatistik selbst dient dem Ordner-Generator (Abschnitt 3) für einen wählbaren Zeilenbereich. Mehrere Fälle bzw. mehrere Charter-Listen nacheinander möglich.</div>
+    <div class="types">
+      <span>Polizeiauftrag</span><span>Botschaftsvorführung</span><span>AM / Abschlussmitteilung</span><span>BAMF-Bescheid</span><span>Steuerungsschreiben</span><span>Charter-Liste (.xlsx)</span><span>Ausländerstatistik (.xlsx)</span>
+    </div>
+    <div class="hint">Mehrere Dateien gleichzeitig möglich — Typ und Format werden automatisch erkannt und zusammengeführt. Reine Bild-Scans ohne Textebene werden per Texterkennung gelesen (dauert einige Sekunden je Seite).</div>
     <input type="file" id="fileInput" accept="application/pdf,.pdf,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple>
   </div>
+  <p id="ocrStatus" class="ocrStatus" hidden></p>
   <ul id="fileList"></ul>
   <div id="previewArea"></div>
 </section>
 
-<section>
-  <h2>Eigene Angaben</h2>
-  <p class="hint">Werden in jede erzeugte Zeile als „Sachbearbeiter im Referat 2“ und „Erreichbarkeit (Telefon)“ übernommen — diese Angaben stehen nicht im PDF (dort steht nur der Ansprechpartner der Landesdirektion Sachsen). Wird lokal in diesem Browser gespeichert, nicht übertragen.</p>
+<section id="own">
+  <div class="cardHead">
+    <div class="ico blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></div>
+    <div><span class="step">Schritt 2</span><h2>Eigene Angaben</h2></div>
+  </div>
   <div class="settingsRow">
     <label>Sachbearbeiter im Referat 2
       <input type="text" id="ownSachbearbeiter">
@@ -229,48 +368,58 @@
       <input type="text" id="ownTelefon">
     </label>
   </div>
+  <p class="hint">Wird in jede erzeugte Zeile übernommen (steht nicht im PDF — dort nur der Ansprechpartner der Landesdirektion). Nur lokal in diesem Browser gespeichert.</p>
 </section>
 
 <section id="resultSection" style="display:none;">
-  <h2>2. Erkannte Daten — prüfen &amp; kopieren</h2>
+  <div class="cardHead">
+    <div class="ico amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg></div>
+    <div><span class="step">Schritt 3</span><h2>Erkannte Daten — prüfen &amp; kopieren</h2></div>
+  </div>
   <div class="legend">
-    <span><span class="swatch extracted"></span> aus PDF erkannt</span>
-    <span><span class="swatch own"></span> eigene Angabe (aus den Einstellungen)</span>
-    <span><span class="swatch inferred"></span> abgeleitet/geraten — bitte prüfen</span>
-    <span><span class="swatch missing"></span> nicht im PDF enthalten — bitte manuell ergänzen</span>
+    <span><span class="swatch extracted"></span> aus Dokument erkannt</span>
+    <span><span class="swatch own"></span> eigene Angabe</span>
+    <span><span class="swatch inferred"></span> abgeleitet — bitte prüfen</span>
+    <span><span class="swatch missing"></span> fehlt — bitte ergänzen</span>
   </div>
   <div class="toolbar">
-    <button class="primary" id="copyAllBtn">Alle Zeilen kopieren (für Excel einfügen)</button>
+    <button class="primary" id="copyAllBtn">Alle Zeilen kopieren (für Excel)</button>
     <button id="copySelectedBtn">Ausgewählte kopieren</button>
-    <button id="deleteSelectedBtn">Ausgewählte löschen</button>
+    <button class="accent" id="mergeDupBtn" title="Gleiche Person (gleiche AZR-Nummer, gleicher Name oder Name + Geburtsdatum) mehrfach in der Tabelle? Leere Felder werden gegenseitig aus der anderen Zeile ergänzt.">Doppelte Personen abgleichen</button>
+    <button class="danger" id="deleteSelectedBtn">Ausgewählte löschen</button>
     <button id="copyHeaderBtn">Nur Kopfzeile kopieren</button>
-    <button id="resetBtn">Zurücksetzen</button>
+    <span class="spacer"></span>
+    <button class="danger" id="resetBtn">Zurücksetzen</button>
     <span class="status" id="copyStatus"></span>
   </div>
-  <div id="caseFolderBox" style="display:none;">
-    <p class="hint" id="caseFolderIntro">Erkannt: Polizeiauftrag. Pro Fall wird ein leerer Ordner nach dem Muster <code>Abschiebedatum_FAMILIENNAME_ZAB_Nummer</code> vorgeschlagen (Abschiebedatum als <code>JJMMTT</code>).</p>
-    <div class="tablewrap">
+  <div id="caseFolderBox" class="subcard" style="display:none;">
+    <h3><span class="ico violet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg></span>Ordner für diesen Fall</h3>
+    <p class="hint" id="caseFolderIntro">Pro Polizeiauftrag wird ein leerer Ordner nach dem Muster <code>Abschiebedatum_FAMILIENNAME_ZAB_Nummer</code> vorgeschlagen (Abschiebedatum als <code>JJMMTT</code>). Der Name lässt sich in der Tabelle korrigieren.</p>
+    <div class="tablewrap" style="margin-top:12px;">
       <table id="caseFolderTable">
         <thead><tr><th>Datei</th><th>Ordnername</th></tr></thead>
         <tbody id="caseFolderRows"></tbody>
       </table>
     </div>
-    <div class="toolbar" style="margin-top:.75rem;">
+    <div class="toolbar" style="margin:14px 0 0;">
       <button class="primary" id="createCaseFoldersBtn">Ordner jetzt direkt hier erstellen</button>
       <span class="status" id="caseFolderStatus"></span>
     </div>
-    <p class="hint" id="createCaseFoldersHint">Öffnet einen normalen Ordner-Auswahl-Dialog des Browsers — nach Bestätigung legt der Browser die Ordner direkt dort an. Es wird dabei <strong>nichts heruntergeladen oder ausgeführt</strong>. Bereits vorhandene Ordner werden übersprungen, es wird nichts überschrieben oder gelöscht. Funktioniert in aktuellem Chrome/Edge; falls der Button ausgegraut ist, bitte stattdessen eines der Skripte unten verwenden. Der Ordnername lässt sich vor dem Erstellen direkt in der Tabelle korrigieren.</p>
+    <p class="hint" id="createCaseFoldersHint">Öffnet einen Ordner-Auswahl-Dialog des Browsers — danach legt der Browser die Ordner direkt dort an. Es wird <strong>nichts heruntergeladen oder ausgeführt</strong>; vorhandene Ordner werden übersprungen. Funktioniert in aktuellem Chrome/Edge.</p>
     <details>
-      <summary class="hint" style="cursor:pointer;">Alternative: Skript zum Ausführen herunterladen (falls die direkte Erstellung oben nicht funktioniert)</summary>
-      <div class="toolbar" style="margin-top:.75rem;">
-        <button id="downloadCaseBatBtn">Windows-Skript (.bat) herunterladen</button>
-        <button id="downloadCaseShBtn">macOS/Linux-Skript (.sh) herunterladen</button>
+      <summary class="hint">Alternative: Skript herunterladen (falls die direkte Erstellung nicht funktioniert)</summary>
+      <div class="toolbar" style="margin-top:12px;">
+        <button id="downloadCaseBatBtn">Windows-Skript (.bat)</button>
+        <button id="downloadCaseShBtn">macOS/Linux-Skript (.sh)</button>
       </div>
     </details>
   </div>
-  <p class="hint">Mit der Checkbox links in jeder Zeile lassen sich einzelne Zeilen auswählen — darüber gezielt nur diese kopieren oder löschen (z.&nbsp;B. wenn eine Person doppelt oder fälschlich erkannt wurde).</p>
-  <p class="hint">Zellen sind editierbar — direkt in der Tabelle korrigieren, dann kopieren. Beim Einfügen in Excel: Zielzelle in Spalte <code>B</code> der nächsten freien Zeile wählen (Spalte <code>A</code> = ID, bitte manuell fortlaufend vergeben) und mit <code>Strg/Cmd+V</code> einfügen — die Werte landen automatisch in den richtigen Spalten. Über das <code>⧉</code>-Symbol, das beim Überfahren einer Zelle erscheint, lässt sich auch nur ein einzelner Wert kopieren.</p>
-  <p class="hint"><strong>Gegen Formatverlust:</strong> Excel wandelt beim Einfügen reine Ziffernfolgen mit führenden Nullen (z.&nbsp;B. PLZ <code>04315</code>, Telefonnummern, AZR-/ZAB-Nummer) gerne automatisch in Zahlen um und entfernt dabei die führende Null. Am sichersten: Zielspalten vorher in Excel als <em>Text</em> formatieren (Zellen markieren → Rechtsklick → Zellen formatieren → Text), bevor eingefügt wird.</p>
+  <details class="tips">
+    <summary>Hinweise zum Bearbeiten und Einfügen in Excel</summary>
+    <p class="hint">Alle Zellen sind direkt editierbar. Über die Checkbox links lassen sich einzelne Zeilen auswählen und gezielt kopieren oder löschen; das <code>⧉</code>-Symbol beim Überfahren einer Zelle kopiert nur diesen Wert.</p>
+    <p class="hint">Beim Einfügen in Excel: Zielzelle in Spalte <code>B</code> der nächsten freien Zeile wählen (Spalte <code>A</code> = ID, fortlaufend selbst vergeben) und mit <code>Strg/Cmd+V</code> einfügen — die Werte landen in den richtigen Spalten.</p>
+    <p class="hint"><strong>Gegen Formatverlust:</strong> Excel entfernt bei reinen Ziffernfolgen gern führende Nullen (PLZ <code>04315</code>, AZR-/ZAB-Nummer). Zielspalten vorher als <em>Text</em> formatieren.</p>
+  </details>
   <div class="tablewrap">
     <table id="resultTable">
       <thead><tr id="headRow"></tr></thead>
@@ -280,9 +429,12 @@
 </section>
 
 <section id="folderSection" style="display:none;">
-  <h2 id="folderHeading">3. Leere Ordner erzeugen</h2>
+  <div class="cardHead">
+    <div class="ico violet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg></div>
+    <div><span class="step">Schritt 4</span><h2 id="folderHeading">Leere Ordner erzeugen</h2></div>
+  </div>
   <p class="hint" id="folderIntro"></p>
-  <div class="settingsRow">
+  <div class="settingsRow" style="margin-top:14px;">
     <label id="folderFromLabel">Von Zeile (Excel-Zeilennummer)
       <input type="number" id="folderRowFrom" min="1" step="1">
     </label>
@@ -293,20 +445,20 @@
       <input type="text" id="folderTargetPath" placeholder="leer lassen = Ordner, in dem das Skript liegt">
     </label>
   </div>
-  <div class="toolbar">
+  <div class="toolbar" style="margin-top:16px;">
     <button class="primary" id="createFoldersBtn">Ordner jetzt direkt hier erstellen</button>
     <span class="status" id="folderStatus"></span>
   </div>
-  <p class="hint" id="createFoldersHint">Öffnet einen normalen Ordner-Auswahl-Dialog des Browsers (wie „Speichern unter“) — nach Bestätigung legt der Browser die Ordner direkt dort an. Es wird dabei <strong>nichts heruntergeladen oder ausgeführt</strong>, daher funktioniert das auch, wenn Skript-Ausführung (z.&nbsp;B. durch HP Wolf/Sure Click) gesperrt ist. Bereits vorhandene Ordner werden übersprungen, es wird nichts überschrieben oder gelöscht. Funktioniert in aktuellem Chrome/Edge; falls der Button unten ausgegraut ist, bitte stattdessen eines der Skripte verwenden.</p>
+  <p class="hint" id="createFoldersHint">Öffnet einen Ordner-Auswahl-Dialog des Browsers (wie „Speichern unter“) — danach legt der Browser die Ordner direkt dort an. Es wird <strong>nichts heruntergeladen oder ausgeführt</strong>, daher funktioniert das auch, wenn Skript-Ausführung (z.&nbsp;B. durch HP Wolf/Sure Click) gesperrt ist. Vorhandene Ordner werden übersprungen, nichts wird überschrieben oder gelöscht.</p>
   <details>
-    <summary class="hint" style="cursor:pointer;">Alternative: Skript zum Ausführen herunterladen (falls die direkte Erstellung oben nicht funktioniert)</summary>
-    <div class="toolbar" style="margin-top:.75rem;">
-      <button id="downloadBatBtn">Windows-Skript (.bat) herunterladen</button>
-      <button id="downloadShBtn">macOS/Linux-Skript (.sh) herunterladen</button>
+    <summary class="hint">Alternative: Skript herunterladen (falls die direkte Erstellung nicht funktioniert)</summary>
+    <div class="toolbar" style="margin-top:12px;">
+      <button id="downloadBatBtn">Windows-Skript (.bat)</button>
+      <button id="downloadShBtn">macOS/Linux-Skript (.sh)</button>
     </div>
-    <p class="hint">Skript auf das Ziellaufwerk bzw. in den Zielordner kopieren und dort per Doppelklick ausführen (Windows: <code>.bat</code>; macOS/Linux: <code>.sh</code> ggf. vorher mit <code>chmod +x</code> ausführbar machen). Bereits vorhandene Ordner werden übersprungen, es wird nichts überschrieben oder gelöscht. Namen mit Zeichen, die in Ordnernamen nicht erlaubt sind (<code>\ / : * ? " &lt; &gt; |</code>), werden automatisch durch <code>-</code> ersetzt.</p>
+    <p class="hint">Skript in den Zielordner kopieren und dort per Doppelklick ausführen (Windows: <code>.bat</code>; macOS/Linux: <code>.sh</code> ggf. vorher mit <code>chmod +x</code> ausführbar machen). Zeichen, die in Ordnernamen nicht erlaubt sind (<code>\ / : * ? " &lt; &gt; |</code>), werden durch <code>-</code> ersetzt.</p>
   </details>
-  <div class="tablewrap">
+  <div class="tablewrap" style="margin-top:14px;">
     <table id="folderTable">
       <thead><tr><th id="folderColHeader">Excel-Zeile</th><th>Ordnername</th></tr></thead>
       <tbody id="folderRows"></tbody>
@@ -315,10 +467,12 @@
 </section>
 
 <footer>
-  <p>Lokales Hilfswerkzeug · keine Datenübertragung · Quelltext einsehbar in dieser Datei</p>
+  <p>Lokales Hilfswerkzeug · keine Datenübertragung · Quelltext einsehbar in dieser Datei · Texterkennung: tesseract.js (Apache-2.0)</p>
 </footer>
 
 </main>
+</div>
+</div>
 
 <div class="modalOverlay" id="visSaxModal" hidden>
   <div class="modalBox">
@@ -356,14 +510,14 @@ const COLUMNS = [
   { key: 'wohnortHaus', label: 'Wohnort (Haus/Zimmer/aufhältig bei)' },
   { key: 'zustaendigkeit', label: 'Zuständigkeitsbereich / PRev.' },
   { key: 'abschiebedatum', label: 'Abschiebedatum' },
-  { key: 'abschiebeart', label: 'Abschiebeart (Luft/Land/FesthalteAO)', type: 'select', options: ['', 'Luftabschiebung', 'Landabschiebung', 'FesthalteAO'] },
+  { key: 'abschiebeart', label: 'Abschiebeart (Luft/Land/FesthalteAO)', type: 'select', options: ['', 'Charterabschiebung', 'Luftabschiebung', 'Landabschiebung', 'Haftanfall', 'Botschaftsvorführung', 'FesthalteAO', 'Verlust der EU-Freizügigkeit'] },
   { key: 'zielort', label: 'Zielort (Land)' },
   { key: 'flughafen', label: 'Flughafen/Grenzübergang' },
   { key: 'abflugszeit', label: 'Abflugszeit' },
   { key: 'asNummer', label: 'Abschiebenummer (AS-Nummer BPP)' },
   { key: 'uebergabeort', label: 'Übergabeort' },
   { key: 'uebergabezeit', label: 'Übergabezeit' },
-  { key: 'uebergabean', label: 'Übergabe an (BPP/BPol)', type: 'select', options: ['', 'BPol', 'BPP'] },
+  { key: 'uebergabean', label: 'Übergabe an (BPP/BPol)', type: 'select', options: ['', 'BPol', 'BPP', 'IZD'] },
   { key: 'anordnendeDienststelle', label: 'Anordnende Dienststelle' },
   { key: 'aktenzeichenDienststelle', label: 'Aktenzeichen der Dienststelle' },
   { key: 'sachbearbeiter', label: 'Sachbearbeiter im Referat 2' },
@@ -371,7 +525,7 @@ const COLUMNS = [
   { key: 'visSax', label: 'VIS.SAX Zeichen' },
   { key: 'sicherheitsbegleitung', label: 'Sicherheitsbegleitung (ja/nein)', type: 'select', options: ['', 'ja', 'nein'] },
   { key: 'arztbegleitung', label: 'Arztbegleitung (ja/nein)', type: 'select', options: ['', 'ja', 'nein'] },
-  { key: 'familientrennung', label: 'Familientrennung (keine/ja/entfällt)', type: 'select', options: ['', 'keine', 'ja', 'entfällt'] },
+  { key: 'familientrennung', label: 'Familientrennung (keine/ja/entfällt)', type: 'select', options: ['', 'ja', 'nein', 'entfällt'] },
   { key: 'besonderheiten', label: 'Besonderheiten' },
   { key: 'angetroffen', label: 'angetroffen (ja/nein)', type: 'select', options: ['', 'ja', 'nein'] },
   { key: 'nichtAngetroffen', label: 'nicht angetroffen (ja/nein)', type: 'select', options: ['', 'ja', 'nein'] },
@@ -412,6 +566,34 @@ async function extractFlatTextFromDoc(doc) {
     const page = await doc.getPage(i);
     const content = await page.getTextContent();
     full += content.items.map(it => it.str).join(' ') + '\n';
+  }
+  return full.replace(/\s+/g, ' ').trim();
+}
+/* Wie extractFlatTextFromDoc, aber Textstücke, die auf derselben Zeile
+   lückenlos aneinanderstoßen, werden OHNE Leerzeichen verbunden. pdf.js
+   zerlegt die LDS-Formulare oft mitten im Wort (Kerning): sonst entstünde
+   "Fird a vs", "2 0 . 0 1 . 19 87", "Stötteritzer S traße". */
+async function extractGluedTextFromDoc(doc) {
+  let full = '';
+  for (let i = 1; i <= doc.numPages; i++) {
+    const page = await doc.getPage(i);
+    const items = await getViewportTextItems(page, page.getViewport({ scale: 1 }));
+    let prev = null, pendingSpace = false;
+    for (const it of items) {
+      if (!it.str.trim()) { if (it.str.length) pendingSpace = true; continue; }
+      if (prev) {
+        const h = Math.max(4, Math.min(prev.height || 10, it.height || 10));
+        const sameLine = Math.abs(it.y - prev.y) < 0.35 * h;
+        const gap = it.x - (prev.x + prev.width);
+        const glue = !pendingSpace && sameLine && gap > -0.3 * h && gap < 0.12 * h &&
+          !/\s$/.test(prev.str) && !/^\s/.test(it.str);
+        full += glue ? '' : ' ';
+      }
+      full += it.str;
+      prev = it;
+      pendingSpace = false;
+    }
+    full += '\n';
   }
   return full.replace(/\s+/g, ' ').trim();
 }
@@ -532,7 +714,7 @@ function detectLeadingCheckbox(ctx, item, cutoff, decisionMargin) {
   return ratio > cutoff;
 }
 
-async function renderPageToCanvas(doc, pageNum, scale) {
+async function renderPageToCanvas(doc, pageNum, scale, ocrItems) {
   const page = await doc.getPage(pageNum);
   const viewport = page.getViewport({ scale });
   const canvas = document.createElement('canvas');
@@ -540,7 +722,9 @@ async function renderPageToCanvas(doc, pageNum, scale) {
   canvas.height = viewport.height;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   await page.render({ canvasContext: ctx, viewport }).promise;
-  const items = await getViewportTextItems(page, viewport);
+  const items = ocrItems
+    ? ocrItems.map(it => ({ ...it, x: it.x * scale, y: it.y * scale, width: it.width * scale, height: it.height * scale }))
+    : await getViewportTextItems(page, viewport);
   return { ctx, items };
 }
 
@@ -622,14 +806,21 @@ function buildLineSegments(items, splitX) {
   return segments.filter(s => s.text.length > 1 && /[A-Za-zÄÖÜäöüß0-9]/.test(s.text));
 }
 
-async function extractSegmentsFromDoc(doc) {
+// ocrPages (optional): je Seite Textstücke aus der Texterkennung (Maßstab 1),
+// für reine Bild-PDFs ohne eigene Textebene.
+async function extractSegmentsFromDoc(doc, ocrPages) {
   const pages = [];
   for (let p = 1; p <= doc.numPages; p++) {
-    const page = await doc.getPage(p);
-    let items = deskewItems(await getViewportTextItems(page, page.getViewport({ scale: 1 })));
+    let raw;
+    if (ocrPages) raw = ocrPages[p - 1] || [];
+    else {
+      const page = await doc.getPage(p);
+      raw = await getViewportTextItems(page, page.getViewport({ scale: 1 }));
+    }
+    let items = deskewItems(raw);
     // Der senkrechte Barcode am linken Rand wird von der OCR als sehr hohe
     // "Zeichen" erkannt, die sonst an die Tabellen-Labels angeklebt würden.
-    const hs = items.filter(it => it.str.trim()).map(it => it.height).sort((p, q) => p - q);
+    const hs = items.filter(it => it.str.trim()).map(it => it.height).sort((a, b) => a - b);
     const medianH = hs.length ? hs[Math.floor(hs.length / 2)] : 0;
     if (medianH) items = items.filter(it => it.height <= 2.5 * medianH);
     const anchors = buildLineSegments(items, null)
@@ -638,6 +829,146 @@ async function extractSegmentsFromDoc(doc) {
     pages.push(buildLineSegments(items, splitX));
   }
   return pages;
+}
+
+/* ---------------------------------------------------------------------- */
+/* Texterkennung (OCR) für reine Bild-Scans ohne Textebene                 */
+/* ---------------------------------------------------------------------- */
+/* tesseract.js läuft komplett lokal. Damit das auch beim Öffnen der Datei
+   per Doppelklick (file://) klappt, wo der Browser keine Dateien per fetch
+   nachladen darf, liegen Worker, Rechenkern und deutsches Sprachmodell als
+   Base64 in eigenen Skriptdateien (erst bei Bedarf geladen) und werden dem
+   Worker als Blob-URLs übergeben. */
+let ocrWorkerPromise = null;
+function loadScriptOnce(src) {
+  return new Promise((resolve, reject) => {
+    if (document.querySelector(`script[data-src="${src}"]`)) return resolve();
+    const s = document.createElement('script');
+    s.src = src;
+    s.dataset.src = src;
+    s.onload = resolve;
+    s.onerror = () => reject(new Error('Texterkennung konnte nicht geladen werden (' + src + ')'));
+    document.head.appendChild(s);
+  });
+}
+function b64ToBytes(b64) {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function getOcrWorker(onProgress) {
+  if (!ocrWorkerPromise) {
+    ocrWorkerPromise = (async () => {
+      await loadScriptOnce('vendor/tesseract.min.js');
+      await Promise.all(['vendor/tesseract-worker.b64.js', 'vendor/tesseract-core-simd-lstm.b64.js', 'vendor/tesseract-deu.b64.js'].map(loadScriptOnce));
+      // Bei file:// darf der Worker keine weiteren Blob-URLs nachladen
+      // (importScripts scheitert am "null"-Ursprung). Daher EIN Worker-Blob:
+      // erst der Rechenkern (definiert TesseractCore, das Nachladen entfällt
+      // dann), dahinter das Worker-Skript.
+      const workerPath = URL.createObjectURL(new Blob(
+        [b64ToBytes(window.__TESS_CORE_SIMD_B64), '\n;\n', b64ToBytes(window.__TESS_WORKER_B64)],
+        { type: 'application/javascript' }));
+      const deu = b64ToBytes(window.__TESS_DEU_B64);
+      return Tesseract.createWorker([{ code: 'deu', data: deu }], 1, {
+        workerPath, corePath: 'core.js', workerBlobURL: false, cacheMethod: 'none',
+        logger: m => { if (ocrProgressHandler && m && typeof m.progress === 'number') ocrProgressHandler(m); },
+      });
+    })();
+    ocrWorkerPromise.catch(() => { ocrWorkerPromise = null; });
+  }
+  return ocrWorkerPromise;
+}
+let ocrProgressHandler = null;
+function setOcrStatus(msg) {
+  const el = document.getElementById('ocrStatus');
+  if (!el) return;
+  el.textContent = msg;
+  el.hidden = !msg;
+}
+
+/* Tabellenlinien verwirren die Texterkennung (Zeilen fallen weg, Ziffern
+   an Zellrändern gehen verloren): lange waagerechte/senkrechte dunkle
+   Linien weiß übermalen. Außerdem den linken Rand (senkrechter Barcode)
+   ausblenden — der Fließtext beginnt erst bei ca. 68 pt. */
+function prepareForOcr(ctx, W, H, scale) {
+  const img = ctx.getImageData(0, 0, W, H);
+  const d = img.data;
+  const dark = p => (d[p * 4] + d[p * 4 + 1] + d[p * 4 + 2]) < 480;
+  const minRun = Math.round(25 * scale);
+  const kill = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) {
+    let run = 0;
+    for (let x = 0; x <= W; x++) {
+      if (x < W && dark(y * W + x)) run++;
+      else { if (run >= minRun) for (let k = x - run; k < x; k++) kill[y * W + k] = 1; run = 0; }
+    }
+  }
+  for (let x = 0; x < W; x++) {
+    let run = 0;
+    for (let y = 0; y <= H; y++) {
+      if (y < H && dark(y * W + x)) run++;
+      else { if (run >= minRun) for (let k = y - run; k < y; k++) kill[k * W + x] = 1; run = 0; }
+    }
+  }
+  for (let p = 0; p < kill.length; p++) if (kill[p]) d[p * 4] = d[p * 4 + 1] = d[p * 4 + 2] = 255;
+  ctx.putImageData(img, 0, 0);
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, Math.round(55 * scale), H);
+}
+
+/* Erkennt alle Seiten; liefert je Seite Einzelzeichen-Textstücke mit
+   Position (Maßstab 1, y nach unten) — dasselbe Format wie die
+   OCR-Textebene von Kopierer-Scans, damit die vorhandene Auswertung
+   (Zeilen/Spalten, Checkbox-Erkennung) unverändert greift. */
+async function ocrDoc(doc, onPage) {
+  const worker = await getOcrWorker();
+  const OCR_SCALE = 2.5;
+  const pages = [];
+  for (let p = 1; p <= doc.numPages; p++) {
+    if (onPage) onPage(p, doc.numPages);
+    const page = await doc.getPage(p);
+    const viewport = page.getViewport({ scale: OCR_SCALE });
+    const canvas = document.createElement('canvas');
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    await page.render({ canvasContext: ctx, viewport }).promise;
+    prepareForOcr(ctx, canvas.width, canvas.height, OCR_SCALE);
+    // PSM 6 ("ein einheitlicher Textblock") liest Tabellenzeilen deutlich
+    // zuverlässiger als die automatische Seitenaufteilung; Spalten und
+    // Seitenleiste werden danach ohnehin über die Wortpositionen getrennt.
+    await worker.setParameters({ tessedit_pageseg_mode: '6' });
+    const { data } = await worker.recognize(canvas, {}, { blocks: true });
+    const items = [];
+    for (const block of data.blocks || []) for (const para of block.paragraphs || []) for (const line of para.lines || []) {
+      const lineBottom = line.bbox ? line.bbox.y1 : null;
+      for (const word of line.words || []) {
+        const txt = (word.text || '').trim();
+        if (!txt || word.confidence < 20) continue;
+        const { x0, y0, x1 } = word.bbox;
+        const y1 = lineBottom != null ? lineBottom : word.bbox.y1;
+        const n = [...txt].length;
+        const w = (x1 - x0) / OCR_SCALE, h = (y1 - y0) / OCR_SCALE;
+        [...txt].forEach((ch, i) => items.push({
+          str: ch, x: x0 / OCR_SCALE + (w * i) / n, y: y1 / OCR_SCALE, width: w / n, height: Math.max(h, 4),
+        }));
+      }
+    }
+    pages.push(items);
+  }
+  return pages;
+}
+
+// Kleine OCR-Reste an Zeilenrändern entfernen: einzelne Anführungs-/
+// Strichzeichen vor Wörtern und angehängte Einzelbuchstaben ("… Leipzig a. a.").
+function tidyOcrLine(s) {
+  return (s || '')
+    .replace(/(^|\s)[‚‘’'"„“|]+(?=\S)/g, '$1')
+    .replace(/(?:\s+[a-zäöü]\.){1,3}$/, '')
+    .replace(/^[\s'‚‘’"„“|,;:.\-–]+|[\s'‚‘’"„“|,;:\-–]+$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 function segmentsToText(pages) {
@@ -670,11 +1001,11 @@ function findGeschlechtPair(pt, fromIdx) {
   return { boxM: m, boxW: w };
 }
 
-async function detectCheckboxesFromDoc(doc) {
+async function detectCheckboxesFromDoc(doc, ocrPages) {
   const result = {};
   try {
     if (doc.numPages >= 1) {
-      const { ctx, items } = await renderPageToCanvas(doc, 1, CHECKBOX_SCALE);
+      const { ctx, items } = await renderPageToCanvas(doc, 1, CHECKBOX_SCALE, ocrPages && ocrPages[0]);
       const pt = buildPositionedText(items);
 
       // "Die Abschiebung ist mit / ohne Sicherheitsbegleitung angeordnet."
@@ -724,18 +1055,27 @@ async function detectCheckboxesFromDoc(doc) {
     }
 
     if (doc.numPages >= 4) {
-      const { ctx, items } = await renderPageToCanvas(doc, 4, CHECKBOX_SCALE);
+      const { ctx, items } = await renderPageToCanvas(doc, 4, CHECKBOX_SCALE, ocrPages && ocrPages[3]);
 
-      const familienRe = new RegExp(fuzzy('Sollten nicht alle Familienangehörigen'), 'i');
-      const familienItem = items.find(it => familienRe.test(it.str));
+      // Satzanfang über den positionsgemappten Gesamttext suchen — pdf.js
+      // zerlegt manche Sätze in mehrere Textstücke ("Es i" + "st ärztliche …"),
+      // ein einzelnes Textstück läge dann nicht direkt hinter der Checkbox.
+      const pt = buildPositionedText(items);
+      const sentenceStart = (phrases) => {
+        for (const ph of phrases) {
+          const hit = fuzzyFind(pt, ph, 0);
+          if (hit) return { x: hit.x0, y: hit.y, height: hit.h };
+        }
+        return null;
+      };
+      const familienItem = sentenceStart(['Sollten nicht alle Familienangehörigen']);
       if (familienItem) {
         const checked = detectLeadingCheckbox(ctx, familienItem, 0.195, 0.02);
         if (checked === true) result.familientrennung = 'ja';
         else if (checked === false) result.familientrennung = 'keine';
       }
 
-      const arztRe = new RegExp(fuzzy('ärztliche Flugbegleitung'), 'i');
-      const arztItem = items.find(it => arztRe.test(it.str));
+      const arztItem = sentenceStart(['Es ist ärztliche Flugbegleitung', 'ärztliche Flugbegleitung']);
       if (arztItem) {
         const checked = detectLeadingCheckbox(ctx, arztItem, 0.195, 0.02);
         if (checked === true) result.arztbegleitung = 'ja';
@@ -900,8 +1240,14 @@ function parsePolizeiauftrag(text) {
 
   // ZAB-Aktenzeichen: mal mit Bindestrich ("ZAB-265278"), mal nur mit
   // Leerzeichen ("ZAB 285869") — beides zulassen.
-  m = text.match(/ZAB[\s-]*(\d{4,8})/);
+  // Bevorzugt aus dem Aktenzeichen im Briefkopf ("63-1365.10/ZAB-217475",
+  // "ZAB-Nr.:207285"), sonst erste "ZAB-<Nummer>"-Angabe im Dokument.
+  m = text.match(/Aktenzeichen[\s\S]{0,120}?ZAB\s*[-–:]?\s*(?:Nr\.?\s*:?\s*)?(\d{4,8})/) ||
+      text.match(/ZAB\s*[-–:]?\s*(?:Nr\.?\s*:?\s*)?(\d{4,8})/);
   if (m) result.zabNummer = m[1];
+
+  m = text.match(/\bAZR(?:-?\s*Nr\.?|-?\s*Nummer)?\s*:?\s*(\d{9,15})/);
+  if (m) result.azrNummer = m[1];
 
   // "Familienname" wird in manchen PDFs durch Kerning mitten im Wort
   // getrennt (z.B. "Familie n name"); außerdem existiert ein Dokument mit
@@ -914,7 +1260,11 @@ function parsePolizeiauftrag(text) {
   m = text.match(new RegExp(fuzzy('Vorname') + '\\(n\\)\\s+([A-ZÄÖÜa-zäöüß\\-]+(?:\\s[A-ZÄÖÜa-zäöüß\\-]+)*?)\\s+' + fuzzy('Geschlecht'), 'i'));
   if (m) result.hauptVorname = cleanVal(m[1]);
 
-  m = text.match(new RegExp(fuzzy('Geburtsdatum') + '\\s+(\\d{2}\\.\\d{2}\\.\\d{4})\\s+' + fuzzy('Geburtsort') + '\\s+([A-ZÄÖÜ][\\wÀ-ÿ\\-]*)', 'i'));
+  // Je nach Formularversion "Geburtsdatum" oder "Geburtstag"; Geburtsort
+  // auch mehrteilig ("Benin City").
+  m = text.match(new RegExp('(?:' + fuzzy('Geburtsdatum') + '|' + fuzzy('Geburtstag') + ')\\s+(\\d{2}\\.\\d{2}\\.\\d{4})\\s+' + fuzzy('Geburtsort') +
+    '\\s+([A-ZÄÖÜ][\\wÀ-ÿ\\-]*(?:\\s+[A-ZÄÖÜ][\\wÀ-ÿ\\-]*){0,3}?)(?=\\s+(?:' + fuzzy('Religion') + '|' + fuzzy('Aliaspersonalien') + '|' + fuzzy('Mit folgenden') + ')|\\s*$)', 'i')) ||
+      text.match(new RegExp('(?:' + fuzzy('Geburtsdatum') + '|' + fuzzy('Geburtstag') + ')\\s+(\\d{2}\\.\\d{2}\\.\\d{4})\\s+' + fuzzy('Geburtsort') + '\\s+([A-ZÄÖÜ][\\wÀ-ÿ\\-]*)', 'i'));
   if (m) { result.hauptGeburtsdatum = m[1]; result.hauptGeburtsort = m[2]; }
 
   // Ehepartner-Block
@@ -934,7 +1284,8 @@ function parsePolizeiauftrag(text) {
   const apIdx = text.search(new RegExp(fuzzy('Ansprechpartner'), 'i'));
   if (kIdx >= 0 && apIdx > kIdx) {
     const sub = text.slice(kIdx, apIdx);
-    const childRe = /([A-ZÄÖÜß]{2,})\s*,\s*([A-ZÄÖÜa-zäöüß\-]+(?:\s[A-ZÄÖÜa-zäöüß\-]+)*?)\s*\*\s*(\d{2}\.\d{2}\.\d{4})\s*([mw])\b/g;
+    // "NAME, Vorname *29.10.2016 m" oder "... *29.10.2016 (m)"
+    const childRe = /([A-ZÄÖÜß][A-ZÄÖÜß\- ]*[A-ZÄÖÜß])\s*,\s*([A-ZÄÖÜa-zäöüß\-]+(?:\s[A-ZÄÖÜa-zäöüß\-]+)*?)\s*\*\s*(\d{2}\.\d{2}\.\d{4})\s*\(?\s*([mw])\s*\)?(?![a-zäöü])/g;
     let cm;
     while ((cm = childRe.exec(sub)) !== null) {
       result.kinder.push({ familienname: cm[1], vorname: cleanVal(cm[2]), geburtsdatum: cm[3], geschlecht: cm[4] === 'm' ? 'männlich' : 'weiblich' });
@@ -982,16 +1333,117 @@ function parsePolizeiauftrag(text) {
   m = text.match(new RegExp(fuzzy('Flug') + '\\s*-?\\s*' + fuzzy('Nr') + '\\.?\\s+([A-Z]{1,3}\\s?\\d{2,5}(?:\\s*\\/\\s*[A-Z]{1,3}\\s?\\d{2,5})*)', 'i'));
   if (m) result.flugnummer = cleanVal(m[1]).replace(/\s+/g, '');
 
-  // Adresse (derzeitiger Aufenthalt)
-  const adrIdx = text.search(new RegExp(fuzzy('auf freiem Fuß'), 'i'));
-  if (adrIdx >= 0) {
-    let sub = text.slice(adrIdx, adrIdx + 250);
-    const anMatch = sub.match(new RegExp(fuzzy('Anschrift'), 'i'));
-    if (anMatch) sub = sub.slice(anMatch.index + anMatch[0].length);
-    m = sub.match(/\s*([A-ZÄÖÜ][\wäöüß\-]*(?:\s[A-ZÄÖÜa-zäöüß\-]+)*\s\d+[a-zA-Z]?)\s+(\d{5})\s+([A-ZÄÖÜ][\wäöüß\-]*)/);
-    if (m) { result.strasse = cleanVal(m[1]); result.plz = m[2]; result.ort = m[3]; }
+  // Adresse (derzeitiger Aufenthalt) — zuerst als Block zwischen "letzte
+  // bekannte Anschrift" und "weitere Anschriften" (erfasst auch Zusätze wie
+  // "OG 4, links" und Straßen mit Abkürzung), sonst altes Muster.
+  const adr = parseAufenthaltBlock(text);
+  if (adr) assignDefined(result, adr);
+  else {
+    const adrIdx = text.search(new RegExp(fuzzy('auf freiem Fuß'), 'i'));
+    if (adrIdx >= 0) {
+      let sub = text.slice(adrIdx, adrIdx + 250);
+      const anMatch = sub.match(new RegExp(fuzzy('Anschrift'), 'i'));
+      if (anMatch) sub = sub.slice(anMatch.index + anMatch[0].length);
+      m = sub.match(/\s*([A-ZÄÖÜ][\wäöüß\-]*(?:\s[A-ZÄÖÜa-zäöüß\-]+)*\s\d+[a-zA-Z]?)\s+(\d{5})\s+([A-ZÄÖÜ][\wäöüß\-]*)/);
+      if (m) { result.strasse = cleanVal(m[1]); result.plz = m[2]; result.ort = m[3]; }
+    }
   }
 
+  assignDefined(result, parseZusatzangaben(text));
+  return result;
+}
+
+/* "Straße 39 OG 4, links, 04317 Leipzig" -> Straße / Zusatz / PLZ / Ort. */
+function splitAdresse(block) {
+  const pm = (block || '').match(/^(.*?)[,\s]*(\d{5})\s+([A-ZÄÖÜ][^,]*?)[,.\s]*$/);
+  if (!pm || !pm[1].trim()) return null;
+  const pre = pm[1].trim();
+  const sm = pre.match(/^(.*?\d+\s?[a-zA-Z]?(?:\s?[-\/]\s?\d+\s?[a-zA-Z]?)?)\b[\s,]*(.*)$/);
+  return {
+    strasse: (sm ? sm[1] : pre).trim(),
+    haus: sm ? sm[2].replace(/[,\s]+$/, '').trim() : '',
+    plz: pm[2],
+    ort: pm[3].trim(),
+  };
+}
+
+function parseAufenthaltBlock(text) {
+  const m = text.match(new RegExp(fuzzy('letzte bekannte Anschrift') + '\\s*:?\\s*(.{4,160}?)\\s*[☐☒]?\\s*' + fuzzy('weitere Anschriften'), 'i'));
+  if (!m || !/\d{5}/.test(m[1])) return null;
+  return splitAdresse(m[1]);
+}
+
+/* German Betrag "3500,00" / "10.500" / "250" -> "3.500 €". */
+function formatEuro(s) {
+  const n = parseFloat(String(s).replace(/\./g, '').replace(',', '.'));
+  if (!isFinite(n)) return '';
+  const hasCents = Math.round(n * 100) % 100 !== 0;
+  return n.toLocaleString('de-DE', { minimumFractionDigits: hasCents ? 2 : 0, maximumFractionDigits: 2 }) + ' €';
+}
+
+/* Angaben für "Besonderheiten" und Familientrennung — gilt für den ganzen
+   Fall (alle Personen eines Auftrags). Schreibweise wie in der
+   Ausländerstatistik üblich ("SB: 250 € SL: 3.500 €"). */
+function parseZusatzangaben(text) {
+  const result = {};
+  const notes = [];
+  let m;
+
+  const sb = text.match(new RegExp(fuzzy('Selbstbehalt') + '\\s*:?\\s*(\\d[\\d.,]*)\\s*(?:€|EUR|Euro)', 'i'));
+  const sl = text.match(new RegExp(fuzzy('voraussichtliche Kosten der Abschiebung') + '\\s*:?\\s*(\\d[\\d.,]*)\\s*(?:€|EUR|Euro)', 'i'));
+  if (sb || sl) notes.push([sb ? 'SB: ' + formatEuro(sb[1]) : '', sl ? 'SL: ' + formatEuro(sl[1]) : ''].filter(Boolean).join(' '));
+
+  m = text.match(/Handgeld[^€!]{0,80}?(bis\s+zu\s+)?(\d[\d.,]*)\s*(?:€|EUR\b|Euro)/i);
+  if (m) {
+    let h = `Handgeld ${m[1] ? 'bis zu ' : ''}${formatEuro(m[2])}`;
+    const pp = text.slice(m.index, m.index + 220).match(/\((\d[\d.,]*)\s*(?:€|Euro)\s*pro\s*Person\)/i);
+    if (pp) h += ` (${formatEuro(pp[1])} pro Person)`;
+    if (/Mittellosigkeit/i.test(text.slice(Math.max(0, m.index - 60), m.index + 60))) h += ' bei Mittellosigkeit';
+    notes.push(h);
+  }
+
+  // Rechte Spalte "weitere Anschriften bekannt" (z.B. Arbeitsstelle, ABH-Termin).
+  m = text.match(new RegExp(fuzzy('weitere Anschriften bekannt') + ':?\\s*(.*?)\\s*(?:' +
+    ['JVA:', 'Wir bitten', 'Weitere Anordnungen', 'Seite \\d+ von', 'Haftart'].join('|') + ')', 'i'));
+  if (m) {
+    let w = m[1];
+    // Den Handgeld-Satz (wird separat erfasst) herausnehmen — Satzanfang
+    // ist bei Großbuchstaben-Text nur am typischen Einstieg erkennbar
+    // ("DEM BETROFFENEN KANN ...", "DER PERSON KANN ...").
+    const hIdx = w.search(/Handgeld/i);
+    if (hIdx >= 0) {
+      const before = w.slice(0, hIdx);
+      let start = -1;
+      const starts = /\b(?:dem|der|die|den|für|es|ihm|ihr)\s+(?:betroffen\w*|person\w*|ausländer\w*|familie\w*|kann|wird|ist)\b/gi;
+      let sm;
+      while ((sm = starts.exec(before)) !== null) start = sm.index;
+      if (start < 0) { const p = Math.max(before.lastIndexOf('.'), before.lastIndexOf('!')); start = p + 1; }
+      const endRel = w.slice(hIdx).search(/[.!]/);
+      w = w.slice(0, start) + ' ' + (endRel >= 0 ? w.slice(hIdx + endRel + 1) : '');
+    }
+    w = w.replace(/\s+/g, ' ').replace(/^[\s☐☒:,]+|[\s,]+$/g, '');
+    if (w.length > 3) result.weitereAnschriften = w;
+  }
+
+  m = text.match(new RegExp(fuzzy('Konstellationen durchzuführen') + ':?\\s*(.*?)\\s*(?:' +
+    [fuzzy('Es ist möglich'), fuzzy('Wir bitten um'), fuzzy('Es ist ärztliche'), fuzzy('Es ist amtsärztliche')].join('|') + ')', 'i'));
+  if (m) result.familienKonstellation = m[1].replace(/^[\s\-–:]+|[\s\-–]+$/g, '').trim();
+  result.keineFamilientrennung = /keine\s*Familien\s*-?\s*trennung|Familientrennung\s+(?:ist\s+)?(?:nicht\s+zul(?:ä|ae)ssig|unzul(?:ä|ae)ssig|ausgeschlossen)/i.test(text);
+
+  m = text.match(new RegExp(fuzzy('Körperliche Behinderung / Krankheit') + ':?\\s*(.*?)\\s*' + fuzzy('Scheitert'), 'i'));
+  if (m) {
+    const k = m[1].replace(/\(\s*Suchtkrank\s*\/\s*ansteckende Krankheiten\s*\)/i, '').trim();
+    if (k.length > 2) notes.push('Krankheit: ' + k);
+  }
+  m = text.match(new RegExp(fuzzy('Einnahme von Medikamenten ist erforderlich') + '\\.?\\s*(.*?)\\s*' + fuzzy('Schwangerschaft'), 'i'));
+  if (m) {
+    const k = m[1].replace(/\(\s*Bescheinigung\s*\/\s*Medikament liegt bei\s*\)/i, '').trim();
+    if (k.length > 2) notes.push('Medikamente: ' + k);
+  }
+  m = text.match(new RegExp(fuzzy('Schwangerschaft im Monat') + ':?\\s*([^_\\s][^_]*?)\\s*' + fuzzy('Körperliche'), 'i'));
+  if (m && /\d|[A-Za-z]{3}/.test(m[1])) notes.push('Schwangerschaft im Monat: ' + m[1].trim());
+
+  result.besonderheitenListe = notes;
   return result;
 }
 
@@ -1029,19 +1481,21 @@ function parseGermanWrittenDate(s) {
 // (mind. 2 Buchstaben) behalten.
 function cleanOcrName(s) {
   return (s || '').split(/\s+/)
-    .map(t => t.replace(/^[^A-Za-zÄÖÜäöüß]+|[^A-Za-zÄÖÜäöüß'\-]+$/g, ''))
-    .filter(t => /^[A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß'\-]+$/.test(t))
+    .map(t => t.replace(/^[^A-Za-zÄÖÜäöüßÀ-ÿ]+|[^A-Za-zÄÖÜäöüßÀ-ÿ'’\-]+$/g, ''))
+    .filter(t => /^[A-Za-zÄÖÜäöüßÀ-ÿ][A-Za-zÄÖÜäöüßÀ-ÿ'’\-]+$/.test(t))
     .join(' ');
 }
 
 function parseBotschaftsvorfuehrungText(text) {
   const result = { kinder: [], istBotschaftsvorfuehrung: true };
   let m;
+  result.zufuehrungBereitschaftspolizei = new RegExp(fuzzy('Zuführung an die Bereitschafts'), 'i').test(text);
 
   // Varianten: "ZAB 210637" (Tabellenzeile) oder "unser Aktenzeichen:ZAB-"
   // mit der Nummer in der Wertspalte — beim Scan steht die Nummer dann im
   // Text VOR dem umbrochenen Rest des Labels ("unser Aktenzei- 209274 chen:ZAB-").
-  m = text.match(new RegExp(fuzzy('unser Aktenzei') + '[\\s\\S]{0,20}?(\\d{5,8})', 'i')) || text.match(/ZAB[\s:-]*(\d{4,8})/);
+  m = text.match(new RegExp(fuzzy('unser Aktenzei') + '[\\s\\S]{0,20}?(\\d{5,8})', 'i')) ||
+      text.match(/ZAB\s*[-–:]?\s*Nr\.?\s*:?\s*(\d{5,8})/) || text.match(/ZAB[\s:-]*(\d{4,8})/);
   if (m) result.zabNummer = m[1];
 
   m = text.match(/\bAZR\b\s*:?\s*(\d{6,15})/i);
@@ -1113,6 +1567,29 @@ function extractOrtZeitFromSegments(pages) {
       return !!(dm || tm);
     };
     takeDateTime(main[i0].text.replace(/^.*?Vorführung\s*:?/i, ''));
+
+    // Tabellenform: Kopfzeile "Datum, Uhrzeit | Anschrift", darunter links
+    // Datum/Uhrzeit, rechts die Anschrift (oberste Zeile = Zielort).
+    const head = main[i0 + 1];
+    if (head && /Datum,?\s*Uhrzeit/i.test(head.text)) {
+      const right = main.find(s => s !== head && Math.abs(s.y - head.y) < 0.6 * head.h && s.x > head.x + 40 && /Anschrift/i.test(s.text));
+      const rightX = right ? right.x : null;
+      const address = [];
+      let prevY = head.y;
+      for (let j = main.indexOf(right || head) + 1; j < main.length; j++) {
+        const s = main[j];
+        if (s.y - prevY > 2.5 * s.h || stopRe.test(s.text) || s.x < head.x - 15) break;
+        prevY = Math.max(prevY, s.y);
+        if (rightX != null && Math.abs(s.x - rightX) < 40) address.push(tidyOcrLine(s.text));
+        else if (Math.abs(s.x - head.x) < 40) takeDateTime(s.text);
+      }
+      if (address.length) {
+        result.zielort = address[0];
+        result.flughafen = address.slice(1).join(', ');
+      }
+      return result;
+    }
+
     const address = [];
     let prev = main[i0];
     for (let j = i0 + 1; j < main.length && address.length < 6; j++) {
@@ -1123,7 +1600,7 @@ function extractOrtZeitFromSegments(pages) {
       if (s.y - prev.y > maxGap || stopRe.test(s.text)) break;
       prev = s;
       if (!address.length && takeDateTime(s.text)) continue;
-      address.push(s.text);
+      address.push(tidyOcrLine(s.text));
     }
     if (address.length) {
       result.zielort = address[0];
@@ -1378,7 +1855,8 @@ function buildCharterMeta(xlsxHeader, steuerung) {
   } else {
     meta.flughafen = abflugort || flugnummer || null;
   }
-  if (flugnummer) meta.abschiebeart = { value: 'Luftabschiebung', state: 'inferred' };
+  // Personen aus einer Charter-Sammelliste sind immer Charterabschiebungen.
+  meta.abschiebeart = { value: 'Charterabschiebung', state: 'inferred' };
   meta.uebergabezeit = pick(steuerung.uebergabezeit, xlsxHeader.uebergabezeit);
   if (steuerung.uebergabeort) meta.uebergabeort = { value: steuerung.uebergabeort, state: 'extracted' };
   const uebergabeanRaw = xlsxHeader.uebergabean || (steuerung.uebergabeort ? 'BPOL' : '');
@@ -1639,16 +2117,63 @@ function set(row, key, value, state) {
   row[key] = { value: String(value), state: state || 'extracted' };
 }
 
-function findAmMatch(amPersons, vorname) {
-  if (!amPersons || !vorname) return null;
-  const norm = s => (s || '').trim().toUpperCase();
-  return amPersons.find(p => norm(p.vorname) === norm(vorname)) || null;
+/* Vornamen in AM und Polizeiauftrag weichen oft leicht ab (Groß-/Klein-
+   schreibung, Bindestrich/Leerzeichen, Akzente) — daher normalisiert
+   vergleichen; ersatzweise über das Geburtsdatum zuordnen. */
+function normName(s) {
+  return (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z]/g, '').toUpperCase();
+}
+function findAmMatch(amPersons, vorname, geburtsdatum, used) {
+  if (!amPersons || !amPersons.length) return null;
+  const free = amPersons.filter(p => !used || !used.has(p));
+  const v = normName(vorname);
+  return (v && free.find(p => normName(p.vorname) === v)) ||
+    (v && free.find(p => normName(p.vorname).startsWith(v) || v.startsWith(normName(p.vorname)))) ||
+    (geburtsdatum && free.find(p => p.geburtsdatum === geburtsdatum)) || null;
+}
+
+/* Familientrennung (Spalte AE): "entfällt" = nur eine Person, keine
+   Trennung erforderlich; "nein" = Trennung nicht zulässig (z.B. Vermerk
+   "-KEINE FAMILIENTRENNUNG-", oder es ist keine Ersatz-Konstellation
+   angeordnet); "ja" = Trennung möglich (Konstellation angekreuzt/benannt). */
+function decideFamilientrennung(polizei, personCount) {
+  if (personCount <= 1) return { value: 'entfällt', state: 'extracted' };
+  const cb = polizei && polizei.checkboxes ? polizei.checkboxes.familientrennung : undefined;
+  if (polizei && polizei.keineFamilientrennung) return { value: 'nein', state: 'extracted' };
+  if (cb === 'ja') return { value: 'ja', state: polizei.familienKonstellation ? 'extracted' : 'inferred' };
+  if (polizei && polizei.familienKonstellation) return { value: 'ja', state: 'inferred' };
+  if (cb === 'keine') return { value: 'nein', state: 'inferred' };
+  return { value: '', state: 'missing' };
+}
+
+function buildBesonderheiten(polizei, familientrennung) {
+  if (!polizei) return '';
+  const parts = [...(polizei.besonderheitenListe || [])];
+  if (polizei.weitereAnschriften) parts.push('Weitere Anschrift: ' + polizei.weitereAnschriften);
+  if (familientrennung.value === 'nein' && polizei.keineFamilientrennung) parts.push('keine Familientrennung');
+  if (familientrennung.value === 'ja' && polizei.familienKonstellation) parts.push('Familientrennung möglich: ' + polizei.familienKonstellation);
+  return parts.filter(Boolean).join(' / ');
+}
+
+// Flughafenname ohne Kürzel in Klammern ("Berlin / Brandenburg") auf den
+// IATA-Code abbilden, wie er in der Ausländerstatistik geführt wird.
+function flughafenKuerzel(name) {
+  const map = [
+    [/berlin|brandenburg|sch(?:ö|oe)nefeld/i, 'BER'], [/leipzig|halle/i, 'LEJ'], [/frankfurt/i, 'FRA'],
+    [/m(?:ü|ue)nchen/i, 'MUC'], [/d(?:ü|ue)sseldorf/i, 'DUS'], [/hamburg/i, 'HAM'], [/hannover/i, 'HAJ'],
+    [/dresden/i, 'DRS'], [/k(?:ö|oe)ln|bonn/i, 'CGN'], [/stuttgart/i, 'STR'], [/n(?:ü|ue)rnberg/i, 'NUE'],
+    [/karlsruhe|baden-baden/i, 'FKB'], [/erfurt/i, 'ERF'], [/bremen/i, 'BRE'],
+  ];
+  const hit = map.find(([re]) => re.test(name || ''));
+  return hit ? hit[1] : '';
 }
 
 function buildRows(polizei, am, bescheid, own, visSax) {
   const rows = [];
   const amPersons = am ? am.persons : [];
+  const usedAm = new Set();
   const checkboxes = (polizei && polizei.checkboxes) || {};
+  const hatFamilie = !!(polizei && (polizei.eheVorname || (polizei.kinder && polizei.kinder.length)));
 
   const aktenzeichenDienststelle = polizei && polizei.zabNummer ? `ZAB-${polizei.zabNummer}` : '';
 
@@ -1658,28 +2183,35 @@ function buildRows(polizei, am, bescheid, own, visSax) {
       if (!row.azrNummer.value) set(row, 'azrNummer', polizei.azrNummer);
       set(row, 'wohnortPlzOrt', polizei.plz && polizei.ort ? `${polizei.plz} ${polizei.ort}` : '');
       set(row, 'wohnortStrasse', polizei.strasse);
+      set(row, 'wohnortHaus', polizei.haus);
       set(row, 'abschiebedatum', polizei.abschiebedatum);
       set(row, 'zielort', polizei.zielort);
       if (polizei.istBotschaftsvorfuehrung) {
-        // Botschaftsvorführung: keine Abschiebung im eigentlichen Sinne,
-        // daher Abschiebeart/Übergabe-an bewusst NICHT automatisch raten
-        // (die generische Flughafen-Logik unten passt hier nicht) — die
+        // Botschaftsvorführung: eigene Abschiebeart laut Statistik; die
         // Anschrift der Vorführung wird unverändert in die Spalte
-        // Flughafen/Grenzübergang übernommen.
+        // Flughafen/Grenzübergang übernommen. Zuführung erfolgt an die
+        // Bereitschaftspolizei (BPP).
+        set(row, 'abschiebeart', 'Botschaftsvorführung');
         set(row, 'flughafen', polizei.flughafen);
+        if (polizei.zufuehrungBereitschaftspolizei) set(row, 'uebergabean', 'BPP', 'inferred');
+        // Vorführungsaufträge enthalten keine Begleit-Angaben; in der
+        // Statistik werden sie durchweg mit "nein" geführt.
+        if (!checkboxes.sicherheitsbegleitung) set(row, 'sicherheitsbegleitung', 'nein', 'inferred');
+        if (!checkboxes.arztbegleitung) set(row, 'arztbegleitung', 'nein', 'inferred');
       } else {
         const hatFlugdaten = !!(polizei.flugnummer || polizei.fluggesellschaft);
+        const istCharter = /charter/i.test(polizei.fluggesellschaft || '');
         if (polizei.flughafen) {
           // Nur die Flughafen-Abkürzung (Klammerinhalt) + Flugnummer übernehmen, z.B. "HAJ / TK1554".
           // Ohne Flugdaten (z.B. Grenzübergangsstelle bei einer Landabschiebung) den Text unverändert lassen.
           const abbrMatch = polizei.flughafen.match(/\(([A-Z]{2,4})\)/);
-          const abbr = abbrMatch ? abbrMatch[1] : polizei.flughafen;
+          const abbr = abbrMatch ? abbrMatch[1] : (flughafenKuerzel(polizei.flughafen) || polizei.flughafen);
           const flugInfo = polizei.flugnummer ? `${abbr} / ${polizei.flugnummer}` : abbr;
           set(row, 'flughafen', flugInfo);
-          set(row, 'abschiebeart', hatFlugdaten ? 'Luftabschiebung' : 'Landabschiebung', 'inferred');
+          set(row, 'abschiebeart', istCharter ? 'Charterabschiebung' : hatFlugdaten ? 'Luftabschiebung' : 'Landabschiebung', istCharter ? 'extracted' : 'inferred');
           // Nur bei Zuführung zum Flughafen Leipzig übernimmt die Bundespolizei
           // (BPol) die Übergabe; bei allen anderen Flughäfen/Fällen ist die
-          // Bundespolizeiakademie/-präsidium (BPP) zuständig.
+          // Bereitschaftspolizei (BPP) zuständig.
           if (hatFlugdaten) {
             const istLeipzig = /leipzig|\bLEJ\b/i.test(polizei.flughafen);
             set(row, 'uebergabean', istLeipzig ? 'BPol' : 'BPP', 'inferred');
@@ -1697,7 +2229,6 @@ function buildRows(polizei, am, bescheid, own, visSax) {
       // Fall, nicht pro Person) — bei Unklarheit bleiben die Felder leer,
       // statt einen unsicheren Wert zu raten.
       set(row, 'sicherheitsbegleitung', checkboxes.sicherheitsbegleitung);
-      set(row, 'familientrennung', checkboxes.familientrennung);
       set(row, 'arztbegleitung', checkboxes.arztbegleitung);
     }
     // Sachbearbeiter/Telefon kommen nicht aus dem PDF (dort steht der LDS-Ansprechpartner),
@@ -1709,8 +2240,9 @@ function buildRows(polizei, am, bescheid, own, visSax) {
   }
 
   function enrichFromAM(row, vorname) {
-    const match = findAmMatch(amPersons, vorname);
+    const match = findAmMatch(amPersons, vorname, row.geburtsdatum.value, usedAm);
     if (match) {
+      usedAm.add(match);
       set(row, 'azrNummer', match.azr);
       if (!row.geschlecht.value) set(row, 'geschlecht', match.geschlecht);
       if (!row.geburtsdatum.value) set(row, 'geburtsdatum', match.geburtsdatum);
@@ -1723,12 +2255,13 @@ function buildRows(polizei, am, bescheid, own, visSax) {
   // eintragen statt zu raten.
   function enrichFromBescheid(row, familienname, vorname) {
     if (!bescheid || !bescheid.familienname) return;
-    const norm = s => (s || '').trim().toUpperCase();
-    if (norm(bescheid.familienname) !== norm(familienname)) return;
-    if (bescheid.vorname && vorname && norm(bescheid.vorname) !== norm(vorname)) return;
+    if (normName(bescheid.familienname) !== normName(familienname)) return;
+    if (bescheid.vorname && vorname && normName(bescheid.vorname) !== normName(vorname)) return;
     if (!row.azrNummer.value) set(row, 'azrNummer', bescheid.azrNummer);
     if (!row.geburtsdatum.value) set(row, 'geburtsdatum', bescheid.geburtsdatum);
   }
+
+  const elternRolle = g => g === 'männlich' ? 'Mann' : g === 'weiblich' ? 'Frau' : '';
 
   // --- Hauptperson ---
   if (polizei && polizei.hauptFamilienname) {
@@ -1738,22 +2271,25 @@ function buildRows(polizei, am, bescheid, own, visSax) {
     set(row, 'geburtsdatum', polizei.hauptGeburtsdatum);
     set(row, 'staatsangehoerigkeit', polizei.staatsangehoerigkeit);
     set(row, 'geschlecht', checkboxes.hauptGeschlecht);
-    row.familie = { value: 'entfällt', state: 'extracted' };
     const match = enrichFromAM(row, polizei.hauptVorname);
     enrichFromBescheid(row, polizei.hauptFamilienname, polizei.hauptVorname);
     if (match) set(row, 'staatsangehoerigkeit', row.staatsangehoerigkeit.value || polizei.staatsangehoerigkeit);
+    // Mit Ehepartner/Kindern ist die Hauptperson Mann bzw. Frau der Familie.
+    const rolle = hatFamilie ? elternRolle(row.geschlecht.value) : 'entfällt';
+    row.familie = rolle ? { value: rolle, state: 'extracted' } : { value: '', state: 'missing' };
     commonFields(row);
     rows.push(row);
   } else if (amPersons.length) {
     // Nur AM vorhanden, keine Zuordnung "Hauptperson" möglich -> erste Person übernehmen
     const p = amPersons[0];
+    usedAm.add(p);
     const row = makeRow();
     set(row, 'familienname', (p.familienname || '').toUpperCase());
     set(row, 'vorname', p.vorname);
     set(row, 'geschlecht', p.geschlecht);
     set(row, 'geburtsdatum', p.geburtsdatum);
     set(row, 'azrNummer', p.azr);
-    row.familie = { value: 'entfällt', state: 'inferred' };
+    row.familie = { value: amPersons.length > 1 ? elternRolle(p.geschlecht) : 'entfällt', state: 'inferred' };
     commonFields(row);
     rows.push(row);
   }
@@ -1769,7 +2305,7 @@ function buildRows(polizei, am, bescheid, own, visSax) {
     const match = enrichFromAM(row, polizei.eheVorname);
     enrichFromBescheid(row, polizei.eheFamilienname || polizei.hauptFamilienname, polizei.eheVorname);
     const geschl = match ? match.geschlecht : row.geschlecht.value;
-    row.familie = { value: geschl === 'männlich' ? 'Mann' : geschl === 'weiblich' ? 'Frau' : '', state: geschl ? 'extracted' : 'missing' };
+    row.familie = { value: elternRolle(geschl), state: geschl ? 'extracted' : 'missing' };
     commonFields(row);
     rows.push(row);
   }
@@ -1792,20 +2328,25 @@ function buildRows(polizei, am, bescheid, own, visSax) {
   }
 
   // --- Zusätzliche AM-Personen ohne Zuordnung im Polizeiauftrag ---
-  if (amPersons.length) {
-    const usedVornamen = new Set(rows.map(r => (r.vorname.value || '').trim().toUpperCase()));
-    for (const p of amPersons) {
-      if (usedVornamen.has((p.vorname || '').trim().toUpperCase())) continue;
-      const row = makeRow();
-      set(row, 'familienname', (p.familienname || '').toUpperCase());
-      set(row, 'vorname', p.vorname);
-      set(row, 'geschlecht', p.geschlecht);
-      set(row, 'geburtsdatum', p.geburtsdatum);
-      set(row, 'azrNummer', p.azr);
-      row.familie = { value: '', state: 'missing' };
-      commonFields(row);
-      rows.push(row);
-    }
+  for (const p of amPersons) {
+    if (usedAm.has(p)) continue;
+    const row = makeRow();
+    set(row, 'familienname', (p.familienname || '').toUpperCase());
+    set(row, 'vorname', p.vorname);
+    set(row, 'geschlecht', p.geschlecht);
+    set(row, 'geburtsdatum', p.geburtsdatum);
+    set(row, 'azrNummer', p.azr);
+    row.familie = { value: '', state: 'missing' };
+    commonFields(row);
+    rows.push(row);
+  }
+
+  // Familientrennung und Besonderheiten gelten für den ganzen Fall.
+  const ft = decideFamilientrennung(polizei, rows.length);
+  const bes = buildBesonderheiten(polizei, ft);
+  for (const row of rows) {
+    row.familientrennung = { ...ft };
+    set(row, 'besonderheiten', bes);
   }
 
   return rows;
@@ -1995,26 +2536,49 @@ async function processFile(file, kind) {
       const doc = await loadPdfDoc(buf.slice(0));
       let text = await extractFlatTextFromDoc(doc);
       let segPages = null;
-      const charSpaced = looksCharSpaced(text);
+      let ocrPages = null;
+      // Reiner Bild-Scan ohne Textebene -> lokale Texterkennung.
+      if (text.replace(/\s/g, '').length < 40) {
+        setOcrStatus(`Texterkennung läuft für „${file.name}“ … (wird beim ersten Mal geladen, kann je Seite einige Sekunden dauern)`);
+        try {
+          ocrPages = await ocrDoc(doc, (p, n) => setOcrStatus(`Texterkennung „${file.name}“: Seite ${p} von ${n} …`));
+        } finally {
+          setOcrStatus('');
+        }
+        entry.ocr = true;
+      }
+      const charSpaced = !!ocrPages || looksCharSpaced(text);
       if (charSpaced) {
-        segPages = await extractSegmentsFromDoc(doc);
+        segPages = await extractSegmentsFromDoc(doc, ocrPages);
         text = segmentsToText(segPages);
       }
       const docType = detectDocType(text);
       entry.type = docType;
       if (docType === 'polizeiauftrag') {
+        if (!charSpaced) text = await extractGluedTextFromDoc(doc);
         if (isBotschaftsvorfuehrung(text)) {
           entry.polizei = parseBotschaftsvorfuehrungText(text);
+          assignDefined(entry.polizei, parseZusatzangaben(text));
           if (!segPages) segPages = await extractSegmentsFromDoc(doc);
           const tableOrtZeit = await extractVorfuehrungOrtZeit(doc);
           const ortZeit = tableOrtZeit && tableOrtZeit.zielort ? tableOrtZeit : extractOrtZeitFromSegments(segPages);
           if (ortZeit) assignDefined(entry.polizei, ortZeit);
           const aufenthalt = extractAufenthaltFromSegments(segPages);
           if (aufenthalt && (charSpaced || !entry.polizei.plz)) assignDefined(entry.polizei, aufenthalt);
+          // Bei Vorführungs-Scans stehen beide Tabellenspalten-Köpfe vor dem
+          // Inhalt — die eigene Wohnadresse aus "weitere Anschriften" entfernen.
+          const p = entry.polizei;
+          if (p.weitereAnschriften) {
+            let w = p.weitereAnschriften;
+            for (const part of [p.strasse, p.haus, p.plz && p.ort ? `${p.plz} ${p.ort}` : '']) if (part) w = w.split(part).join(' ');
+            w = w.replace(/\s+/g, ' ').replace(/^[\s,:]+|[\s,]+$/g, '');
+            if (charSpaced) w = tidyOcrLine(w);
+            if (/^(?:Wir bitten|$)/i.test(w) || w.length < 4) delete p.weitereAnschriften; else p.weitereAnschriften = w;
+          }
         } else {
           entry.polizei = parsePolizeiauftrag(text);
         }
-        entry.polizei.checkboxes = await detectCheckboxesFromDoc(doc);
+        entry.polizei.checkboxes = await detectCheckboxesFromDoc(doc, ocrPages);
       } else if (docType === 'am') entry.am = parseAM(text);
       else if (docType === 'steuerung') entry.steuerung = parseSteuerungsschreiben(text);
       else if (docType === 'bescheid') entry.bescheid = parseBescheid(text);
@@ -2037,13 +2601,28 @@ function docTypeLabel(f) {
   return 'Typ/Format nicht erkannt';
 }
 
+// Seitenleiste: aktuellen Abschnitt hervorheben.
+(function initNavSpy() {
+  const links = [...document.querySelectorAll('.side nav a')];
+  const update = () => {
+    let current = links[0];
+    for (const a of links) {
+      const el = document.querySelector(a.getAttribute('href'));
+      if (el && el.offsetParent !== null && el.getBoundingClientRect().top < 140) current = a;
+    }
+    links.forEach(a => a.classList.toggle('active', a === current));
+  };
+  window.addEventListener('scroll', update, { passive: true });
+  update();
+})();
+
 function renderFileList() {
   fileListEl.innerHTML = '';
   uploadedFiles.forEach((f, idx) => {
     const li = document.createElement('li');
     const badge = document.createElement('span');
     badge.className = 'badge ' + (f.type === 'unknown' ? 'unknown' : 'ok');
-    badge.textContent = f.error ? 'Fehler beim Lesen' : docTypeLabel(f);
+    badge.textContent = f.error ? 'Fehler beim Lesen' : docTypeLabel(f) + (f.ocr ? ' · per Texterkennung' : '');
     const name = document.createElement('span');
     name.className = 'filename';
     name.textContent = f.name;
@@ -2226,7 +2805,7 @@ function renderFolderSection(statistikEntry, charterEntry) {
   if (statistikActiveEntry) {
     folderSourceKind = 'statistik';
     folderSection.style.display = '';
-    folderHeading.textContent = '3. Leere Ordner aus der Ausländerstatistik erzeugen';
+    folderHeading.textContent = 'Leere Ordner aus der Ausländerstatistik erzeugen';
     folderIntro.innerHTML = 'Erkannt: die hochgeladene Ausländerstatistik-Excel selbst (nicht die Charter-Liste). Zeilenbereich wählen (Excel-Zeilennummern, wie in Excel angezeigt) — es wird pro Zeile ein Ordner nach dem Muster <code>P_&lt;Spalte J&gt;_ZAB_&lt;Spalte H&gt;_&lt;Spalte N&gt;_&lt;Spalte A&gt;</code> vorgeschlagen. Browser können nicht direkt auf ein Laufwerk zugreifen — stattdessen wird ein Skript erzeugt, das die Ordner beim Ausführen anlegt.';
     folderFromLabel.firstChild.textContent = 'Von Zeile (Excel-Zeilennummer) ';
     folderToLabel.firstChild.textContent = 'Bis Zeile (Excel-Zeilennummer) ';
@@ -2239,7 +2818,7 @@ function renderFolderSection(statistikEntry, charterEntry) {
   } else if (charterActiveEntry) {
     folderSourceKind = 'charter';
     folderSection.style.display = '';
-    folderHeading.textContent = '3. Leere Ordner aus der Charter-Liste erzeugen';
+    folderHeading.textContent = 'Leere Ordner aus der Charter-Liste erzeugen';
     folderIntro.innerHTML = 'Erkannt: die hochgeladene Charter-Sammelliste. Bereich wählen (Position in der Liste, 1 = erste Person) — es wird pro Person ein Ordner nach dem Muster <code>P_&lt;lfd-Nr.&gt;_ZAB_&lt;ZAB-Nummer&gt;_&lt;Zuständigkeitsbereich&gt;_&lt;Familienname&gt;</code> vorgeschlagen. Browser können nicht direkt auf ein Laufwerk zugreifen — stattdessen wird ein Skript erzeugt, das die Ordner beim Ausführen anlegt.';
     folderFromLabel.firstChild.textContent = 'Von Position in der Liste ';
     folderToLabel.firstChild.textContent = 'Bis Position in der Liste ';
@@ -2466,6 +3045,7 @@ function renderTable(rows) {
   }
 
   bodyRows.innerHTML = '';
+  const dupIdx = new Set(findDuplicateGroups(rows).flat());
   rows.forEach((row, i) => {
     const tr = document.createElement('tr');
     const tdCheck = document.createElement('td');
@@ -2478,6 +3058,14 @@ function renderTable(rows) {
     const tdLabel = document.createElement('td');
     tdLabel.className = 'rowlabel';
     tdLabel.textContent = row.vorname && row.vorname.value ? `${row.familie.value || 'Person'} ${i + 1}` : `Zeile ${i + 1}`;
+    if (dupIdx.has(i)) {
+      tr.classList.add('dupRow');
+      const tag = document.createElement('span');
+      tag.className = 'dupTag';
+      tag.textContent = 'doppelt';
+      tag.title = 'Diese Person steht mehrfach in der Tabelle — „Doppelte Personen abgleichen“ ergänzt fehlende Felder gegenseitig.';
+      tdLabel.appendChild(tag);
+    }
     tr.appendChild(tdLabel);
 
     for (const col of COLUMNS) {
@@ -2599,6 +3187,61 @@ document.getElementById('deleteSelectedBtn').addEventListener('click', () => {
   selectedIdx.sort((a, b) => b - a).forEach(i => currentRows.splice(i, 1));
   renderTable(currentRows);
   copyStatus.textContent = `${selectedIdx.length} Zeile(n) gelöscht`;
+});
+/* Dieselbe Person kann mehrfach in der Tabelle stehen (z.B. aus Polizei-
+   auftrag UND Charter-Liste/AM, oder aus zwei Aufträgen). Gleiche Person =
+   gleiche AZR-Nummer, oder gleicher Familienname + Vorname, oder gleicher
+   Name (Familien- bzw. Vorname) + gleiches Geburtsdatum. Leere Felder
+   werden gegenseitig aus der anderen Zeile ergänzt (als "abgeleitet"
+   markiert); widersprüchliche Werte bleiben unangetastet. */
+function findDuplicateGroups(rows) {
+  const parent = rows.map((_, i) => i);
+  const find = i => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+  const seen = new Map();
+  const v = (r, k) => (r[k] && r[k].value ? String(r[k].value).trim() : '');
+  rows.forEach((r, i) => {
+    const fam = normName(v(r, 'familienname')), vor = normName(v(r, 'vorname')), geb = v(r, 'geburtsdatum');
+    const azr = v(r, 'azrNummer').replace(/\D/g, '');
+    const keys = [];
+    if (azr.length >= 9) keys.push('azr:' + azr);
+    if (fam && vor) keys.push('name:' + fam + '|' + vor);
+    if (fam && geb) keys.push('famgeb:' + fam + '|' + geb);
+    if (vor && geb) keys.push('vorgeb:' + vor + '|' + geb);
+    for (const k of keys) {
+      if (seen.has(k)) parent[find(i)] = find(seen.get(k));
+      else seen.set(k, i);
+    }
+  });
+  const groups = new Map();
+  rows.forEach((_, i) => { const g = find(i); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(i); });
+  return [...groups.values()].filter(g => g.length > 1);
+}
+function mergeDuplicatePersons(rows) {
+  const groups = findDuplicateGroups(rows);
+  let filled = 0;
+  for (const g of groups) {
+    for (const col of COLUMNS) {
+      if (col.key === 'id') continue;
+      const donor = g.map(i => rows[i][col.key]).find(c => c && c.value && c.state !== 'missing');
+      if (!donor) continue;
+      for (const i of g) {
+        const cell = rows[i][col.key];
+        if (!cell || !cell.value || cell.state === 'missing') {
+          rows[i][col.key] = { value: donor.value, state: 'inferred' };
+          filled++;
+        }
+      }
+    }
+  }
+  return { groups: groups.length, persons: groups.reduce((n, g) => n + g.length, 0), filled };
+}
+document.getElementById('mergeDupBtn').addEventListener('click', () => {
+  const rows = currentRows || [];
+  const r = mergeDuplicatePersons(rows);
+  renderTable(rows);
+  copyStatus.textContent = r.groups
+    ? `${r.groups} doppelte Person(en) gefunden — ${r.filled} leere Feld(er) gegenseitig ergänzt (gelb = bitte prüfen). Überzählige Zeilen bei Bedarf auswählen und löschen.`
+    : 'Keine doppelten Personen gefunden';
 });
 document.getElementById('copyHeaderBtn').addEventListener('click', async () => {
   const ok = await copyText(COLUMNS.map(c => c.label).join('\t'));
