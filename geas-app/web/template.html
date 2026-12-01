@@ -527,99 +527,132 @@
     #druck .hr-fuss { font-size: 8pt; color: #555; margin-top: 8pt; }
   }
 
-  /* Grafische Handreichung (layout: "grafisch") – Farben Polizei Sachsen */
-  .hg { --b: #002664; --hb: #e7edf6; --rot: #c0392b; --gruen: #1e7e4a; --orange: #c86b00; font: 13px/1.35 Arial, Helvetica, sans-serif; color: #111; background: #fff; border-radius: 10px; padding: 14px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  /* Grafische Handreichung: ruhiges Satzbild, Linien statt Kästen, Farbe nur für die Varianten A/B */
+  .hg { --b: #002664; --ink: #1c2330; --mute: #5d6676; --rule: #d7dde7; --tint: #f3f6fa; --a: #b3261e; --g: #1d7a46; font: 14px/1.6 Arial, Helvetica, sans-serif; color: var(--ink); background: #fff; border-radius: 10px; padding: 30px 32px 22px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .hg * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .hg b { color: inherit; }
-  .hg-kopf { display: flex; align-items: center; gap: 12px; background: var(--b); color: #fff; border-radius: 10px; padding: 10px 14px; }
-  .hg-kopf img { height: 42px; background: #fff; border-radius: 6px; padding: 3px 6px; }
-  .hg-kopf h1 { font-size: 20px; line-height: 1.15; margin: 0; color: #fff; }
-  .hg-kopf .u { font-size: 12px; opacity: .9; margin-top: 2px; }
-  .hg-kopf .vs { margin-left: auto; text-align: right; font-size: 10px; white-space: nowrap; opacity: .95; }
-  .hg-block { margin-top: 12px; break-inside: avoid; }
-  .hg-h { display: flex; align-items: center; gap: 8px; color: var(--b); font-weight: 800; font-size: 14.5px; margin: 0 0 6px; text-transform: uppercase; letter-spacing: .02em; }
-  .hg-h::after { content: ""; flex: 1; height: 2px; background: var(--b); opacity: .25; }
-  .hg-pik { flex: none; display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--f, var(--b)); color: #fff; }
-  .hg-pik svg { width: 20px; height: 20px; }
-  .hg-pik.k { width: 26px; height: 26px; } .hg-pik.k svg { width: 15px; height: 15px; }
-  .hg-kacheln { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 8px; }
-  .hg-kachel { display: flex; gap: 8px; align-items: flex-start; background: var(--hb); border-radius: 9px; padding: 8px; border-top: 4px solid var(--f, var(--b)); }
-  .hg-kachel b { display: block; color: var(--f, var(--b)); font-size: 13px; }
-  .hg-kachel span { font-size: 11.5px; }
-  .hg-q { font-size: 10px; color: #555; }
-  /* Zeitstrahl */
-  .hg-zs { position: relative; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); padding-top: 4px; }
-  .hg-zs::before { content: ""; position: absolute; left: 6%; right: 2%; top: 25px; height: 6px; border-radius: 3px; background: var(--b); }
-  .hg-zs::after { content: ""; position: absolute; right: 0; top: 19px; border: 9px solid transparent; border-left: 13px solid var(--b); }
-  .hg-zp { position: relative; text-align: center; padding: 0 4px; }
-  .hg-zp .hg-pik { display: grid; margin: 0 auto; position: relative; z-index: 3; width: 40px; height: 40px; border: 3px solid #fff; box-shadow: 0 0 0 2px var(--f, var(--b)); }
-  .hg-zp .tag { display: inline-block; margin-top: 5px; background: var(--f, var(--b)); color: #fff; font-weight: 800; font-size: 11.5px; border-radius: 99px; padding: 1px 9px; }
-  .hg-zp b { display: block; font-size: 12px; margin-top: 3px; color: var(--f, var(--b)); }
-  .hg-zp span { display: block; font-size: 11px; }
-  .hg-zs-sp { position: absolute; left: 0; right: 0; top: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); pointer-events: none; z-index: 2; }
-  .hg-zs-sp span { align-self: start; justify-self: center; margin-top: 18px; background: #fff; color: var(--f); border: 2px solid var(--f); border-radius: 99px; padding: 1px 8px; font-size: 10.5px; font-weight: 800; white-space: nowrap; }
-  .hg-spannen { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); margin-top: 6px; }
-  .hg-spanne { margin: 0 2px; text-align: center; font-size: 11px; font-weight: 700; color: var(--f); border: 2px solid var(--f); border-top: none; border-radius: 0 0 8px 8px; padding: 2px 4px; background: color-mix(in srgb, var(--f) 8%, #fff); }
-  /* Varianten */
-  .hg-var { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .hg-vk { border: 2px solid var(--f); border-radius: 10px; overflow: hidden; }
-  .hg-vk > .k { background: var(--f); color: #fff; padding: 6px 10px; display: flex; gap: 8px; align-items: center; font-weight: 800; font-size: 13px; }
-  .hg-vk > .k svg { width: 20px; height: 20px; flex: none; }
-  .hg-vk dl { margin: 0; padding: 6px 10px; display: grid; grid-template-columns: auto 1fr; gap: 3px 8px; font-size: 11.5px; }
-  .hg-vk dt { font-weight: 800; color: var(--f); }
-  .hg-vk dd { margin: 0; }
-  .hg-vk .fz { margin: 0 8px 8px; padding: 5px 8px; border-radius: 7px; background: var(--f); color: #fff; font-weight: 800; font-size: 12px; text-align: center; }
-  /* Tun / Nicht tun */
-  .hg-tn { display: grid; grid-template-columns: 1.35fr 1fr; gap: 10px; }
-  .hg-tn > div { border-radius: 10px; padding: 8px; background: var(--hb); }
-  .hg-tn > div.nicht { background: #fbeceb; }
-  .hg-tn h3 { margin: 0 0 5px; font-size: 13px; display: flex; gap: 6px; align-items: center; color: var(--gruen); }
-  .hg-tn .nicht h3 { color: var(--rot); }
-  .hg-tn h3 svg { width: 18px; height: 18px; }
-  .hg-zeile { display: flex; gap: 7px; align-items: center; font-size: 11.5px; margin: 4px 0; }
-  .hg-zeile .hg-pik { --f: var(--b); }
-  .nicht .hg-zeile .hg-pik { --f: var(--rot); }
-  /* Fluss */
-  .hg-fluss { display: flex; align-items: stretch; gap: 0; }
-  .hg-fs { flex: 1; background: var(--hb); border-radius: 9px; padding: 7px; text-align: center; font-size: 11.5px; border-bottom: 4px solid var(--f, var(--b)); }
-  .hg-fs .hg-pik { margin: 0 auto 4px; display: grid; }
-  .hg-fs b { display: block; color: var(--f, var(--b)); font-size: 12px; }
-  .hg-pf { flex: none; align-self: center; color: var(--b); font-size: 20px; padding: 0 3px; }
-  .hg-op { flex: none; align-self: center; font-weight: 900; font-size: 20px; color: var(--b); padding: 0 4px; }
-  .hg-ast { margin-top: 6px; display: flex; gap: 8px; align-items: center; background: #fff4e5; border: 2px dashed var(--orange); border-radius: 9px; padding: 6px 9px; font-size: 11.5px; }
-  .hg-ast .hg-pik { --f: var(--orange); }
-  /* Merke-Band */
-  .hg-merke { display: flex; gap: 10px; align-items: center; background: var(--b); color: #fff; border-radius: 10px; padding: 9px 12px; font-size: 13px; }
-  .hg-merke .hg-pik { background: #fff; color: var(--b); }
-  .hg-merke b { color: #fff; }
-  .hg-chips { display: flex; flex-wrap: wrap; gap: 5px; }
-  .hg-chip { display: inline-flex; gap: 5px; align-items: center; border: 1.5px solid var(--b); border-radius: 99px; padding: 2px 9px 2px 3px; font-size: 11px; background: #fff; }
-  .hg-chip .hg-pik { width: 20px; height: 20px; } .hg-chip .hg-pik svg { width: 12px; height: 12px; }
-  .hg-kontakte { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; font-size: 10.5px; }
-  .hg-kontakte > div { display: flex; gap: 6px; align-items: flex-start; border: 1px solid #c9d3e3; border-radius: 8px; padding: 5px; }
-  .hg-kontakte b { display: block; color: var(--b); }
-  .hg-fuss { margin-top: 10px; border-top: 1px solid #bbb; padding-top: 4px; font-size: 9px; color: #444; }
-  .hg-umbruch { break-before: page; }
+  .hg b { color: inherit; font-weight: 700; }
+  .hg p { margin: 0; }
+  .hg-ico { flex: none; display: inline-block; width: 1.3em; height: 1.3em; color: var(--f, var(--b)); }
+  .hg-ico svg { display: block; width: 100%; height: 100%; }
+  .hg-kopf { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "logo vs" "titel titel"; column-gap: 20px; align-items: center; padding-bottom: 14px; border-bottom: 2px solid var(--b); }
+  .hg-kopf > img, .hg-kopf > .ohne { grid-area: logo; height: 50px; display: block; }
+  .hg-kopf > .ti { grid-area: titel; margin-top: 16px; }
+  .hg-kopf > .vs { grid-area: vs; }
+  .hg-kopf .ober { font-size: .72em; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--mute); }
+  .hg-kopf h1 { margin: .1em 0 0; font-size: 1.8em; line-height: 1.18; font-weight: 700; color: var(--b); letter-spacing: -.005em; }
+  .hg-kopf .u { margin-top: .35em; color: var(--mute); }
+  .hg-kopf .vs { text-align: right; font-size: .7em; line-height: 1.7; letter-spacing: .1em; text-transform: uppercase; color: var(--mute); white-space: nowrap; }
+  .hg-kopf .vs b { color: var(--b); }
+  .hg-block { margin-top: 2em; break-inside: avoid; }
+  .hg-h { display: flex; align-items: baseline; gap: .65em; margin: 0 0 .85em; font-size: 1.1em; line-height: 1.3; font-weight: 700; color: var(--b); }
+  .hg-h .nr { font-size: .78em; color: var(--b); opacity: .5; font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+  .hg-h::after { content: ""; flex: 1; align-self: center; height: 1px; background: var(--rule); margin-left: .3em; }
+  .hg-lead { color: var(--mute); margin: -.3em 0 1em; max-width: 52em; }
+  .hg-q { margin-top: .8em; font-size: .8em; line-height: 1.5; color: var(--mute); }
+  /* Spalten mit Haarlinien */
+  .hg-sp { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); }
+  .hg-sp > div { padding: .1em 1.2em; border-left: 1px solid var(--rule); }
+  .hg-sp > div:first-child { padding-left: 0; border-left: 0; }
+  .hg-sp .k { display: flex; gap: .5em; align-items: center; font-weight: 700; color: var(--b); margin-bottom: .3em; line-height: 1.3; }
+  .hg-sp p { font-size: .93em; }
+  /* Zeitstrahl: Bemaßung – Achse mit Wochenteilung – Beschriftung */
+  .hg-zs { margin-top: .2em; padding: 0 8px; }
+  .hg-zs-bm { position: relative; height: 2.3em; }
+  .hg-zs-bm > div { position: absolute; bottom: .35em; height: .55em; border-bottom: 1px solid var(--mute); }
+  .hg-zs-bm > div::before, .hg-zs-bm > div::after { content: ""; position: absolute; bottom: -1px; width: 1px; height: .55em; background: var(--mute); }
+  .hg-zs-bm > div::before { left: 0; } .hg-zs-bm > div::after { right: 0; }
+  .hg-zs-bm span { position: absolute; left: 0; right: 0; bottom: .55em; text-align: center; font-size: .8em; color: var(--mute); white-space: nowrap; }
+  .hg-zs-bm span b { color: var(--ink); }
+  .hg-zs-ax { position: relative; height: 2.2em; }
+  .hg-zs-ax .seg { position: absolute; top: .6em; height: 2px; background: var(--b); }
+  .hg-zs-ax .seg.br { background: repeating-linear-gradient(90deg, var(--b) 0 3px, transparent 3px 7px); }
+  .hg-zs-ax .seg.off { background: repeating-linear-gradient(90deg, var(--b) 0 7px, transparent 7px 11px); right: 0; }
+  .hg-zs-ax .pfeil { position: absolute; right: -2px; top: calc(.6em - 5px); border: 6px solid transparent; border-left: 9px solid var(--b); border-right: 0; }
+  .hg-zs-ax .tk { position: absolute; top: calc(.6em + 4px); width: 1px; height: 5px; background: var(--mute); }
+  .hg-zs-ax .tk em { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); font-style: normal; font-size: .66em; color: var(--mute); }
+  .hg-zs-ax .pt { position: absolute; top: calc(.6em + 1px); width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border-radius: 50%; background: #fff; border: 2px solid var(--b); z-index: 2; }
+  .hg-zs-ax .pt.v { background: var(--b); }
+  .hg-zs-ax .pt::after { content: ""; position: absolute; left: 50%; top: 11px; width: 1px; height: 1.3em; background: var(--rule); }
+  .hg-zs-lb { display: grid; }
+  .hg-zs-lb > div { border-left: 1px solid var(--rule); padding: 0 .9em .1em .65em; font-size: .9em; line-height: 1.45; }
+  .hg-zs-lb .tag { display: block; font-size: .78em; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--b); }
+  .hg-zs-lb b { display: block; color: var(--ink); margin: .1em 0 .15em; }
+  .hg-zs-lb span:not(.tag) { color: var(--mute); }
   .hg-zs-mob { display: none; }
+  /* Varianten A / B – einzige farbige Elemente */
+  .hg-var { display: grid; grid-template-columns: 1fr 1fr; gap: 2.4em; }
+  .hg-vk { border-top: 3px solid var(--f); padding-top: .8em; }
+  .hg-vk .k { display: grid; grid-template-columns: auto 1fr; column-gap: .7em; align-items: center; margin-bottom: .7em; }
+  .hg-vk .bu { grid-row: 1 / 3; font-size: 2.3em; line-height: 1; font-weight: 700; color: var(--f); }
+  .hg-vk .p { font-size: .76em; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--f); }
+  .hg-vk .t { font-weight: 700; color: var(--ink); line-height: 1.3; }
+  .hg-vk dl { margin: 0; }
+  .hg-vk dt { font-size: .72em; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--mute); }
+  .hg-vk dd { margin: 0 0 .6em; font-size: .93em; }
+  .hg-vk .fz { margin-top: .8em; padding: .55em .8em; border-left: 3px solid var(--f); background: color-mix(in srgb, var(--f) 7%, #fff); font-size: .93em; font-weight: 700; color: color-mix(in srgb, var(--f) 80%, #000); }
+  /* Zwei Spalten: Aufgaben / Zuständigkeit */
+  .hg-tn { display: grid; grid-template-columns: 1.4fr 1fr; gap: 2.4em; }
+  .hg-tn h3 { margin: 0 0 .2em; padding-bottom: .4em; font-size: .76em; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--b); border-bottom: 1.5px solid var(--b); }
+  .hg-tn .nicht h3 { color: var(--mute); border-color: var(--mute); }
+  .hg-zeile { display: grid; grid-template-columns: 1.3em 1fr; gap: .75em; padding: .6em 0; border-bottom: 1px solid var(--rule); font-size: .93em; }
+  .hg-zeile:last-child { border-bottom: 0; }
+  .hg-zeile .hg-ico { margin-top: .1em; }
+  .nicht .hg-zeile .hg-ico { --f: var(--mute); }
+  .hg-zeile small { display: block; margin-top: .3em; font-size: .92em; line-height: 1.5; color: var(--mute); }
+  /* Ablauf: verbundene Schritte */
+  .hg-st { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+  .hg-st li { position: relative; padding: 0 1em 0 0; font-size: .9em; line-height: 1.45; }
+  .hg-st li::before { content: ""; position: absolute; left: 1.4em; right: 0; top: 1.05em; height: 1px; background: var(--b); opacity: .35; }
+  .hg-st li:last-child::before { display: none; }
+  .hg-st .m { position: relative; z-index: 1; display: grid; place-items: center; width: 2.1em; height: 2.1em; border-radius: 50%; background: #fff; border: 1.5px solid var(--b); color: var(--b); margin-bottom: .55em; }
+  .hg-st .m .hg-ico { width: 1.15em; height: 1.15em; }
+  .hg-st li.v .m { background: var(--b); } .hg-st li.v .m .hg-ico { color: #fff; }
+  .hg-st .op { position: absolute; left: -.9em; top: .3em; width: 1em; text-align: center; font-size: 1.15em; font-weight: 700; color: var(--mute); background: #fff; }
+  .hg-st b { display: block; color: var(--ink); margin-bottom: .15em; }
+  .hg-st span { color: var(--mute); }
+  /* Hinweis mit Randlinie, Fazit als Zitat */
+  .hg-notiz { margin-top: 1.1em; padding: .1em 0 .1em 1em; border-left: 3px solid var(--b); max-width: 56em; }
+  .hg-notiz .l, .hg-merke .l { display: block; margin-bottom: .2em; font-size: .72em; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--b); }
+  .hg-merke { padding: 1em 1.2em 1.05em 1.3em; border-left: 4px solid var(--b); background: linear-gradient(90deg, var(--tint), rgba(243, 246, 250, 0) 85%); font-size: 1.06em; line-height: 1.55; }
+  .hg-merke b { color: var(--b); }
+  .hg-p { max-width: 56em; }
+  .hg-p + .hg-p { margin-top: .6em; }
+  /* Liste mit Haarlinien, zweispaltig */
+  .hg .hg-li, #druck .hg .hg-li { columns: 2; column-gap: 2.4em; margin: 0; padding: 0; list-style: none; }
+  .hg .hg-li li { margin: 0; }
+  .hg-li li { break-inside: avoid; display: grid; grid-template-columns: 1.3em 1fr; gap: .75em; padding: .5em 0; border-bottom: 1px solid var(--rule); font-size: .93em; }
+  .hg-kontakte { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .9em 1.6em; font-size: .8em; line-height: 1.45; }
+  .hg-kontakte > div { padding-top: .45em; border-top: 1px solid var(--rule); }
+  .hg-kontakte b { display: block; color: var(--b); }
+  .hg-fuss { margin-top: 2em; padding-top: .6em; border-top: 1px solid var(--rule); font-size: .72em; line-height: 1.5; color: var(--mute); }
+  .hg-umbruch { break-before: page; }
   @media (max-width: 640px) {
-    .hr-bildschirm .hg-zs { grid-template-columns: 1fr; gap: 10px; }
-    .hr-bildschirm .hg-zs::before { left: 18px; right: auto; top: 8px; bottom: 8px; width: 5px; height: auto; }
-    .hr-bildschirm .hg-zs::after, .hr-bildschirm .hg-zs-sp { display: none; }
-    .hr-bildschirm .hg-zp { display: grid; grid-template-columns: 42px 1fr; column-gap: 10px; text-align: left; align-items: start; }
-    .hr-bildschirm .hg-zp .hg-pik { grid-row: 1 / 4; margin: 0; }
-    .hr-bildschirm .hg-zp .tag { margin-top: 0; }
-    .hr-bildschirm .hg-zs-mob { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
-    .hr-bildschirm .hg-zs-mob span { border: 2px solid var(--f); color: var(--f); border-radius: 99px; padding: 1px 9px; font-size: 11.5px; font-weight: 800; }
+    .hr-bildschirm .hg { padding: 20px 16px; font-size: 14.5px; }
+    .hr-bildschirm .hg-kopf { grid-template-areas: "logo" "vs" "titel"; grid-template-columns: 1fr; row-gap: 8px; }
+    .hr-bildschirm .hg-kopf .vs { text-align: left; }
+    .hr-bildschirm .hg-kopf > img { height: 40px; }
+    .hr-bildschirm .hg-sp, .hr-bildschirm .hg-var, .hr-bildschirm .hg-tn, .hr-bildschirm .hg-kontakte, .hr-bildschirm .hg-st { grid-template-columns: 1fr; gap: 1.2em; }
+    .hr-bildschirm .hg-sp > div { padding: 0; border: 0; }
+    .hr-bildschirm .hg-li { columns: 1; }
+    .hr-bildschirm .hg-st li::before { display: none; }
+    .hr-bildschirm .hg-st li { display: grid; grid-template-columns: 2.1em 1fr; column-gap: .8em; }
+    .hr-bildschirm .hg-st .m { grid-row: 1 / 3; }
+    .hr-bildschirm .hg-st .op { position: static; grid-column: 1 / -1; text-align: left; }
+    .hr-bildschirm .hg-zs-bm, .hr-bildschirm .hg-zs-ax { display: none; }
+    .hr-bildschirm .hg-zs-lb { display: block; border-left: 2px solid var(--b); margin-left: 6px; }
+    .hr-bildschirm .hg-zs-lb > div { position: relative; border: 0; padding: 0 0 1em 1.2em; }
+    .hr-bildschirm .hg-zs-lb > div::before { content: ""; position: absolute; left: -8px; top: .15em; width: 10px; height: 10px; border-radius: 50%; background: #fff; border: 2px solid var(--b); }
+    .hr-bildschirm .hg-zs-mob { display: block; margin-top: .2em; }
+    .hr-bildschirm .hg-zs-mob div { padding: .35em 0; border-bottom: 1px solid var(--rule); font-size: .9em; }
   }
-  @media (max-width: 640px) { .hr-bildschirm .hg-kacheln, .hr-bildschirm .hg-var, .hr-bildschirm .hg-tn, .hr-bildschirm .hg-kontakte { grid-template-columns: 1fr; } .hr-bildschirm .hg-fluss { flex-direction: column; } .hr-bildschirm .hg-pf, .hr-bildschirm .hg-op { transform: rotate(90deg); align-self: center; } .hr-bildschirm .hg-zs, .hr-bildschirm .hg-spannen { overflow-x: auto; } .hr-bildschirm .hg-kopf { flex-wrap: wrap; } }
   .hr-bildschirm .hg { margin: -8px; }
-  .hr-bildschirm .hg h2.hg-h, #druck .hgdruck h2.hg-h { margin: 0 0 6px; font-size: 14.5px; color: #002664; display: flex; }
-  #druck .hgdruck h2.hg-h { font-size: 11pt; margin: 0 0 4pt; }
-  #druck .hgdruck .hg-block { margin-top: 7pt; }
+  .hr-bildschirm .hg h2.hg-h, #druck .hgdruck h2.hg-h { margin: 0 0 .85em; font-size: 1.1em; color: #002664; display: flex; }
   .hr-bildschirm.hg-glass { padding: 0 !important; background: transparent !important; }
   @media print {
-    #druck .hgdruck .hg { padding: 0; border-radius: 0; zoom: .8; }
-    #druck .hgdruck .hg-kopf h1 { font-size: 15pt; }
+    #druck .hgdruck .hg { padding: 0; border-radius: 0; font-size: 9.2pt; line-height: 1.55; }
+    #druck .hgdruck .hg-block { margin-top: 1.45em; }
+    #druck .hgdruck .hg-zeile, #druck .hgdruck .hg-li li { padding: .45em 0; }
+    #druck .hgdruck .hg-fuss { margin-top: 1.4em; }
   }
   @media (min-width: 1000px) { .lfgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   /* Startübersicht: Bereiche A–C, gewählter Bereich, Bereichsband */
@@ -3440,31 +3473,47 @@ function hrPunkt([t, , w, unter]) {
   return `<li>${hrText(t)}${hrUnter(unter)}</li>`;
 }
 
-// ================= Grafische Handreichung (layout "grafisch"): Blöcke statt Fließtext =================
-// Piktogramm im Kreis (Polizei-Blau oder Blockfarbe)
-const hgPik = (icon, farbe, klein) => `<span class="hg-pik${klein ? " k" : ""}"${farbe ? ` style="--f:${farbe}"` : ""}>${svg(icon || "info", 2)}</span>`;
+// ================= Grafische Handreichung (layout "grafisch"): ruhiges Satzbild, Zeitstrahl, Linien statt Kästen =================
+// Piktogramm als Linienzeichnung (ohne Kreisfläche); Farbe nur, wenn ausdrücklich gesetzt
+const hgIco = (icon, farbe) => `<span class="hg-ico"${farbe ? ` style="--f:${farbe}"` : ""}>${svg(icon || "info", 1.6)}</span>`;
 const hgT = t => esc(t).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+// Zeitstrahl: Punkte mit Tag (t) auf einer Tagesskala oder fester Position (pos, Prozent); Wochenstriche; Fristen als Bemaßung
+function hgZeitstrahl(b) {
+  const s = b.skala, P = b.punkte;
+  const at = t => s.pos0 + (t - s.tag0) * (s.pos1 - s.pos0) / (s.tag1 - s.tag0);
+  const x = P.map(p => p.pos != null ? p.pos : at(p.t)), last = x[x.length - 1];
+  const ticks = [];
+  if (s && s.schritt) for (let t = s.tag0 + s.schritt; t < s.tag1; t += s.schritt) if (!P.some(p => p.t === t)) ticks.push(t);
+  const spalten = x.map((v, i) => `minmax(0, ${((i < x.length - 1 ? x[i + 1] : 100) - v).toFixed(2)}fr)`).join(" ");
+  return `<div class="hg-zs">
+    <div class="hg-zs-bm">${(b.spannen || []).map(sp => `<div style="left:calc(${x[sp.von]}% + 6px);width:calc(${x[sp.bis] - x[sp.von]}% - 12px)"><span>${hgT(sp.text)}</span></div>`).join("")}</div>
+    <div class="hg-zs-ax">${x.slice(0, -1).map((v, i) => `<i class="seg${b.bruch === i ? " br" : ""}" style="left:${v}%;width:${x[i + 1] - v}%"></i>`).join("")}${b.offen ? `<i class="seg off" style="left:${last}%"></i><i class="pfeil"></i>` : ""}${ticks.map(t => `<i class="tk" style="left:${at(t)}%"><em>${t}</em></i>`).join("")}${x.map((v, i) => `<i class="pt${P[i].voll ? " v" : ""}" style="left:${v}%"></i>`).join("")}</div>
+    <div class="hg-zs-lb" style="grid-template-columns:${spalten}">${P.map(p => `<div><span class="tag">${hgT(p.tag)}</span><b>${hgT(p.kopf)}</b><span>${hgT(p.text || "")}</span></div>`).join("")}</div>
+    ${b.spannen ? `<div class="hg-zs-mob">${b.spannen.map(sp => `<div><b>${esc(P[sp.von].tag)} – ${esc(P[sp.bis].tag)}:</b> ${hgT(sp.text)}</div>`).join("")}</div>` : ""}
+  </div>`;
+}
+const hgSchritte = b => `<ol class="hg-st" style="--n:${b.schritte.length}">${b.schritte.map((x, i) => `<li${x.voll ? ` class="v"` : ""}>${i && x.op ? `<span class="op">${esc(x.op)}</span>` : ""}<span class="m">${hgIco(x.icon)}</span><div><b>${hgT(x.kopf || "")}</b><span>${hgT(x.text || "")}</span></div></li>`).join("")}</ol>`;
+const hgNotiz = n => `<div class="hg-notiz"><span class="l">${esc(n.label || "Hinweis")}</span>${hgT(n.text)}</div>`;
 const HG_BLOCK = {
-  kacheln: b => `<div class="hg-kacheln" style="--n:${b.spalten || b.kacheln.length}">${b.kacheln.map(k => `<div class="hg-kachel"${k.farbe ? ` style="--f:${k.farbe}"` : ""}>${hgPik(k.icon, k.farbe)}<div><b>${hgT(k.kopf)}</b><span>${hgT(k.text || "")}</span></div></div>`).join("")}</div>`,
-  zeitstrahl: b => `<div class="hg-zs" style="--n:${b.punkte.length}">${b.spannen ? `<div class="hg-zs-sp" style="--n:${b.punkte.length * 2}">${b.spannen.map(sp => `<span style="grid-column:${sp.von * 2} / ${sp.bis * 2};--f:${sp.farbe || "#002664"}">${hgT(sp.text)}</span>`).join("")}</div>` : ""}${b.punkte.map(z => `<div class="hg-zp"${z.farbe ? ` style="--f:${z.farbe}"` : ""}>${hgPik(z.icon, z.farbe)}<div><span class="tag">${hgT(z.tag)}</span></div><b>${hgT(z.kopf)}</b><span>${hgT(z.text || "")}</span></div>`).join("")}</div>
-    ${b.spannen ? `<div class="hg-zs-mob">${b.spannen.map(sp => `<span style="--f:${sp.farbe || "#002664"}">${esc(b.punkte[sp.von - 1].tag)} → ${esc(b.punkte[sp.bis - 1].tag)}: ${hgT(sp.text)}</span>`).join("")}</div>` : ""}
-    ${b.fristen ? `<div class="hg-q">${hgT(b.fristen)}</div>` : ""}`,
-  varianten: b => `<div class="hg-var">${b.spalten.map(v => `<div class="hg-vk" style="--f:${v.farbe}"><div class="k">${svg(v.icon, 2)}<span>${hgT(v.kopf)}</span></div><dl>${v.zeilen.map(([dt, dd]) => `<dt>${hgT(dt)}</dt><dd>${hgT(dd)}</dd>`).join("")}</dl><div class="fz">${hgT(v.fazit)}</div></div>`).join("")}</div>`,
-  tunicht: b => `<div class="hg-tn"><div><h3>${svg("check", 2.6)} ${hgT(b.tun_titel || "Das macht der PVD")}</h3>${b.tun.map(z => `<div class="hg-zeile">${hgPik(z.icon, null, true)}<span>${hgT(z.text)}</span></div>`).join("")}</div>
-    <div class="nicht"><h3>${svg("ban", 2.4)} ${hgT(b.nicht_titel || "Das kann der PVD nicht")}</h3>${b.nicht.map(z => `<div class="hg-zeile">${hgPik(z.icon, null, true)}<span>${hgT(z.text)}</span></div>`).join("")}</div></div>`,
-  fluss: b => `<div class="hg-fluss">${b.schritte.map((x, i) => `${i ? `<span class="${x.op ? "hg-op" : "hg-pf"}">${x.op ? esc(x.op) : "➜"}</span>` : ""}<div class="hg-fs"${x.farbe ? ` style="--f:${x.farbe}"` : ""}>${hgPik(x.icon, x.farbe)}<b>${hgT(x.kopf || "")}</b>${hgT(x.text || "")}</div>`).join("")}</div>
-    ${(b.aeste || []).map(a => `<div class="hg-ast">${hgPik(a.icon || "alert")}<span>${hgT(a.text)}</span></div>`).join("")}`,
-  merke: b => `<div class="hg-merke">${hgPik(b.icon || "info")}<span>${hgT(b.text)}</span></div>`,
-  chips: b => `<div class="hg-chips">${b.chips.map(c => `<span class="hg-chip">${hgPik(c.icon, c.farbe, true)}${hgT(c.text)}</span>`).join("")}</div>`,
-  kontakte: b => `<div class="hg-kontakte">${b.eintraege.map(k => `<div>${hgPik(k.icon || "phone", null, true)}<span><b>${hgT(k.kopf)}</b>${hgT(k.text)}</span></div>`).join("")}</div>`
+  absatz: b => [].concat(b.text).map(t => `<p class="hg-p">${hgT(t)}</p>`).join(""),
+  spalten: b => `<div class="hg-sp" style="--n:${b.spalten.length}">${b.spalten.map(k => `<div><div class="k">${hgIco(k.icon)}<span>${hgT(k.kopf)}</span></div><p>${hgT(k.text || "")}</p></div>`).join("")}</div>`,
+  zeitstrahl: hgZeitstrahl,
+  schritte: hgSchritte,
+  varianten: b => `<div class="hg-var">${b.spalten.map(v => `<div class="hg-vk" style="--f:${v.farbe}"><div class="k"><span class="bu">${esc(v.buchstabe)}</span><span class="p">${esc(v.paragraf)}</span><span class="t">${hgT(v.kopf)}</span></div><dl>${v.zeilen.map(([dt, dd]) => `<dt>${hgT(dt)}</dt><dd>${hgT(dd)}</dd>`).join("")}</dl><div class="fz">${hgT(v.fazit)}</div></div>`).join("")}</div>`,
+  tunicht: b => `<div class="hg-tn">${[["", b.tun_titel, b.tun], ["nicht", b.nicht_titel, b.nicht]].map(([k, titel, liste]) => `<div class="${k}"><h3>${esc(titel)}</h3>${liste.map(z => `<div class="hg-zeile">${hgIco(z.icon)}<span>${hgT(z.text)}${z.detail ? `<small>${hgT(z.detail)}</small>` : ""}</span></div>`).join("")}</div>`).join("")}</div>`,
+  liste: b => `<ul class="hg-li">${b.punkte.map(z => `<li>${hgIco(z.icon)}<span>${hgT(z.text)}</span></li>`).join("")}</ul>`,
+  merke: b => `<div class="hg-merke">${b.label ? `<span class="l">${esc(b.label)}</span>` : ""}${hgT(b.text)}</div>`,
+  kontakte: b => `<div class="hg-kontakte">${b.eintraege.map(k => `<div><b>${hgT(k.kopf)}</b>${hgT(k.text)}</div>`).join("")}</div>`
 };
 function handreichungGrafischHTML(H, druck) {
   const Q = C.quellen_leitfaden || {};
   const quellen = [...new Set(H.bloecke.flatMap(b => [b.q, ...JSON.stringify(b).match(/"q":"[^"]+"/g)?.map(x => x.slice(5, -1)) || []]).filter(Boolean))];
+  const [ober, titel] = /^Handreichung:\s*/.test(H.titel) ? ["Handreichung", H.titel.replace(/^Handreichung:\s*/, "")] : ["", H.titel];
+  let nr = 0;
   return `<div class="hg">
-    <div class="hg-kopf">${C.logo ? `<img src="${C.logo}" alt="">` : ""}<div><h1>${esc(H.titel)}</h1><div class="u">${esc(H.untertitel || "")}</div></div><div class="vs"><b>Nur für den Dienstgebrauch</b><br>Stand: ${esc(C.meta.stand)}</div></div>
-    ${H.bloecke.map(b => b.typ === "umbruch" ? `<div class="hg-umbruch"></div>` : `<section class="hg-block">${b.titel ? `<h2 class="hg-h">${b.icon ? hgPik(b.icon, null, true) : ""}${esc(b.titel)}</h2>` : ""}${(HG_BLOCK[b.typ] || (() => ""))(b)}${b.fuss ? `<div class="hg-q">${hgT(b.fuss)}</div>` : ""}</section>`).join("")}
-    <div class="hg-fuss"><b>Quellen:</b> ${quellen.map(q => esc((Q[q] || {}).titel || q)).join(" · ")}. Arbeitshilfe – maßgeblich sind die aktuellen Gesetze, Erlasse und die Entscheidung der zuständigen Ausländerbehörde.${C.meta.copyright ? ` ${esc(C.meta.copyright)}` : ""}</div>
+    <header class="hg-kopf">${C.logo ? `<img src="${C.logo}" alt="">` : `<span class="ohne"></span>`}<div class="ti">${ober ? `<div class="ober">${esc(ober)}</div>` : ""}<h1>${esc(titel)}</h1><div class="u">${esc(H.untertitel || "")}</div></div><div class="vs"><b>Nur für den Dienstgebrauch</b><br>Stand ${esc(C.meta.stand)}</div></header>
+    ${H.bloecke.map(b => b.typ === "umbruch" ? `<div class="hg-umbruch"></div>` : `<section class="hg-block">${b.titel ? `<h2 class="hg-h"><span class="nr">${String(++nr).padStart(2, "0")}</span>${esc(b.titel)}</h2>` : ""}${b.lead ? `<p class="hg-lead">${hgT(b.lead)}</p>` : ""}${(HG_BLOCK[b.typ] || (() => ""))(b)}${(b.notizen || []).map(hgNotiz).join("")}${b.fuss ? `<div class="hg-q">${hgT(b.fuss)}</div>` : ""}</section>`).join("")}
+    <footer class="hg-fuss"><b>Quellen:</b> ${quellen.map(q => esc((Q[q] || {}).titel || q)).join(" · ")}. Arbeitshilfe – maßgeblich sind die aktuellen Gesetze, Erlasse und die Entscheidung der zuständigen Ausländerbehörde.${C.meta.copyright ? ` ${esc(C.meta.copyright)}` : ""}</footer>
   </div>`;
 }
 
@@ -3496,7 +3545,7 @@ function Handreichung(id) {
         const d = document.getElementById("druck");
         d.innerHTML = `<div class="${H.layout === "grafisch" ? "hgdruck" : "hrdruck"}">${handreichungHTML(id, true)}</div>`;
         // Beim Druck nur weißes Papier (kein grauer App-Hintergrund); grafische Fassung mit schmalen Rändern
-        const st = document.createElement("style"); st.textContent = "html, body { background: #fff !important; }" + (H.layout === "grafisch" ? " @page { size: A4; margin: 10mm 10mm 9mm; }" : ""); document.head.appendChild(st);
+        const st = document.createElement("style"); st.textContent = "html, body { background: #fff !important; }" + (H.layout === "grafisch" ? " @page { size: A4; margin: 14mm 15mm 12mm; }" : ""); document.head.appendChild(st);
         const alt = document.title; document.title = H.titel;
         window.print();
         setTimeout(() => { document.title = alt; st.remove(); }, 1000);
