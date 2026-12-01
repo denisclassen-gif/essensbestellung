@@ -3324,14 +3324,16 @@ const hrFrage = t => { const m = String(t).match(/^([^?]{3,100}\?)(\s[\s\S]*)$/)
 
 // **fett** im Text erlauben (nach dem Maskieren)
 const hrText = t => hrFrage(t).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
-// Unterpunkte; „Für die Streife: …“ wird als Handlungsanweisung für die Polizei hervorgehoben
-const hrUnter = liste => liste && liste.length ? `<ul class="hr-unterliste">${liste.map(u => /^Für die Streife:/.test(u)
-  ? `<li class="hr-polizei-u"><span class="hr-wico">${svg("shieldcheck", 2)}</span><span><b>Für die Streife:</b>${hrText(u.replace(/^Für die Streife:/, ""))}</span></li>`
+// Unterpunkte; „Für die Streife: …“ / „Für den PVD: …“ wird als Handlungsanweisung für die Polizei hervorgehoben
+// Beschriftung der Polizei-Kästen je Handreichung einstellbar (H.polizei_label), sonst „Für die Streife“
+let HR_LABEL = "Für die Streife";
+const hrUnter = liste => liste && liste.length ? `<ul class="hr-unterliste">${liste.map(u => /^Für (die Streife|den PVD):/.test(u)
+  ? `<li class="hr-polizei-u"><span class="hr-wico">${svg("shieldcheck", 2)}</span><span><b>${esc(u.match(/^(Für [^:]+):/)[1])}:</b>${hrText(u.replace(/^Für [^:]+:/, ""))}</span></li>`
   : `<li>${hrText(u)}</li>`).join("")}</ul>` : "";
 // Ein Punkt: [Text, Quelle, Art, Unterpunkte] – Art: „wichtig[:Symbol]“, „polizei“ oder „variante:Farbe“
 function hrPunkt([t, , w, unter]) {
   const art = String(w || "").split(":")[0], zusatz = String(w || "").split(":")[1];
-  if (art === "polizei") return `<li class="hr-polizei"><span class="hr-wico">${svg("shieldcheck", 2)}</span><span><b>Für die Streife:</b> ${hrText(t)}${hrUnter(unter)}</span></li>`;
+  if (art === "polizei") return `<li class="hr-polizei"><span class="hr-wico">${svg("shieldcheck", 2)}</span><span><b>${esc(HR_LABEL)}:</b> ${hrText(t)}${hrUnter(unter)}</span></li>`;
   if (art === "variante") return `<li class="hr-variante" style="--f:${zusatz || "#002664"}">${hrText(t)}${hrUnter(unter)}</li>`;
   if (w) return `<li class="hr-wichtig"><span class="hr-wico">${svg(zusatz || "alert", 2)}</span><span><b>Besonders wichtig:</b> ${hrText(t)}${hrUnter(unter)}</span></li>`;
   return `<li>${hrText(t)}${hrUnter(unter)}</li>`;
@@ -3340,10 +3342,11 @@ function hrPunkt([t, , w, unter]) {
 // Handreichung: Bildschirmansicht + Druck (DIN A4, mit Logo, Quellen und Stand)
 function handreichungHTML(id, druck) {
   const H = C.handreichungen[id], Q = C.quellen_leitfaden || {};
+  HR_LABEL = H.polizei_label || "Für die Streife";
   const benutzt = [...new Set(H.abschnitte.flatMap(a => a.punkte.map(p => p[1]).filter(Boolean)))];
   return `${druck ? `<div class="hr-kopf">${C.logo ? `<img src="${C.logo}" alt="">` : ""}<div><b>Nur für den Dienstgebrauch</b><br>Stand: ${esc(C.meta.stand)}</div></div>` : ""}
     <h1 class="hr-titel">${esc(H.titel)}</h1><p class="hr-unter">${esc(H.untertitel)}</p>
-    ${H.abschnitte.map(a => `<section class="hr-abschnitt"><h2>${a.icon ? `<span class="hr-ico">${svg(a.icon, 2)}</span>` : ""}${esc(a.titel)}</h2><ul>${a.punkte.map(hrPunkt).join("")}</ul>${hrGrafik(a.grafik)}</section>`).join("")}
+    ${H.abschnitte.map(a => `<section class="hr-abschnitt"><h2>${a.icon ? `<span class="hr-ico">${svg(a.icon, 2)}</span>` : ""}${esc(a.titel)}</h2><ul>${a.punkte.map(hrPunkt).join("")}</ul>${[].concat(a.grafik || []).map(hrGrafik).join("")}</section>`).join("")}
     <section class="hr-quellen"><h2>Quellen</h2><ul>${benutzt.map(q => `<li>${esc((Q[q] || {}).titel || q)}${q === "pruefen" ? "" : ` <i>(${esc((Q[q] || {}).art || "")})</i>`}</li>`).join("")}</ul>
       <p>Diese Handreichung ist eine Arbeitshilfe. Maßgeblich sind die jeweils aktuellen Gesetze, Erlasse und die Entscheidung der zuständigen Ausländerbehörde.</p></section>
     ${C.meta.copyright ? `<p class="hr-fuss">${esc(C.meta.copyright)}</p>` : ""}`;
