@@ -625,6 +625,33 @@
   .hg-kontakte > div { padding-top: .45em; border-top: 1px solid var(--rule); }
   .hg-kontakte b { display: block; color: var(--b); }
   .hg-fuss { margin-top: 2em; padding-top: .6em; border-top: 1px solid var(--rule); font-size: .72em; line-height: 1.5; color: var(--mute); }
+  /* Entscheidungsbaum: Verbindungslinien, Fragen mit Haarlinie, Ergebnisse mit farbiger Oberkante */
+  .hg-baum { --lc: #9aa7bb; }
+  .hg-baum ul, #druck .hg-baum ul { display: flex; position: relative; margin: 0; padding: 1.2em 0 0; list-style: none; }
+  .hg-baum > ul, #druck .hg-baum > ul { padding-top: 0; }
+  .hg-baum li { position: relative; flex: 1 1 0; min-width: 0; margin: 0; padding: 1.2em .15em 0; display: flex; flex-direction: column; align-items: center; }
+  .hg-baum > ul > li { padding-top: 0; }
+  .hg-baum li > ul { align-self: stretch; }
+  #druck .hg li { margin: 0; }
+  .hg-baum li::before, .hg-baum li::after { content: ""; position: absolute; top: 0; width: 50%; height: 1.2em; border-top: 1px solid var(--lc); }
+  .hg-baum li::before { right: 50%; }
+  .hg-baum li::after { left: 50%; border-left: 1px solid var(--lc); }
+  .hg-baum li:first-child::before, .hg-baum li:last-child::after { border-top: 0; }
+  .hg-baum li:only-child::before { display: none; }
+  .hg-baum > ul > li::before, .hg-baum > ul > li::after { display: none; }
+  .hg-baum ul ul::before { content: ""; position: absolute; top: 0; left: 50%; height: 1.2em; border-left: 1px solid var(--lc); }
+  .hg-baum .kn { position: relative; z-index: 1; width: 100%; max-width: 19em; padding: .5em .6em .45em; border: 1px solid var(--b); border-radius: 6px; background: #fff; font-size: .82em; line-height: 1.38; text-align: center; }
+  .hg-baum .kn .ast { position: absolute; top: -.75em; left: 50%; transform: translateX(-50%); padding: 0 .45em; background: #fff; font-size: .78em; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--mute); white-space: nowrap; }
+  .hg-baum .kn .l { display: block; font-size: .78em; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+  .hg-baum .kn .t { display: block; }
+  .hg-baum .kn small { display: block; margin-top: .25em; font-size: .9em; color: var(--mute); }
+  .hg-baum .kn .d { display: block; margin-top: .3em; font-weight: 700; }
+  .hg-baum .kn.gruppe { border-color: var(--b); border-width: 1px 1px 1px 4px; text-align: left; }
+  .hg-baum .kn.gruppe .t { font-weight: 700; color: var(--b); }
+  .hg-baum .kn.unerlaubt, .hg-baum .kn.erlaubt, .hg-baum .kn.abh { border: 0; border-top: 3px solid var(--f); border-radius: 0 0 5px 5px; background: color-mix(in srgb, var(--f) 6%, #fff); text-align: left; }
+  .hg-baum .kn.unerlaubt { --f: var(--a); } .hg-baum .kn.erlaubt { --f: var(--g); } .hg-baum .kn.abh { --f: var(--b); }
+  .hg-baum .kn.unerlaubt .l, .hg-baum .kn.erlaubt .l, .hg-baum .kn.abh .l { color: var(--f); }
+  .hg-baum .kn.unerlaubt .ast, .hg-baum .kn.erlaubt .ast, .hg-baum .kn.abh .ast { top: -1.45em; }
   .hg-umbruch { break-before: page; }
   @media (max-width: 640px) {
     .hr-bildschirm .hg { padding: 20px 16px; font-size: 14.5px; }
@@ -638,6 +665,15 @@
     .hr-bildschirm .hg-st li { display: grid; grid-template-columns: 2.1em 1fr; column-gap: .8em; }
     .hr-bildschirm .hg-st .m { grid-row: 1 / 3; }
     .hr-bildschirm .hg-st .op { position: static; grid-column: 1 / -1; text-align: left; }
+    .hr-bildschirm .hg-baum ul { display: block; margin-left: .7em; padding: 0 0 0 1.1em; border-left: 1px solid var(--lc); }
+    .hr-bildschirm .hg-baum > ul { margin: 0; padding: 0; border: 0; }
+    .hr-bildschirm .hg-baum li { display: block; padding: 1.1em 0 0; }
+    .hr-bildschirm .hg-baum > ul > li { padding-top: 0; }
+    .hr-bildschirm .hg-baum li::after, .hr-bildschirm .hg-baum ul ul::before { display: none; }
+    .hr-bildschirm .hg-baum li::before, .hr-bildschirm .hg-baum li:only-child::before { display: block; left: -1.1em; right: auto; top: 2.2em; width: 1em; height: 0; border: 0; border-top: 1px solid var(--lc); }
+    .hr-bildschirm .hg-baum > ul > li::before, .hr-bildschirm .hg-baum > ul > li:only-child::before { display: none; }
+    .hr-bildschirm .hg-baum .kn { max-width: none; text-align: left; font-size: .9em; }
+    .hr-bildschirm .hg-baum .kn .ast { left: .6em; transform: none; }
     .hr-bildschirm .hg-zs-bm, .hr-bildschirm .hg-zs-ax { display: none; }
     .hr-bildschirm .hg-zs-lb { display: block; border-left: 2px solid var(--b); margin-left: 6px; }
     .hr-bildschirm .hg-zs-lb > div { position: relative; border: 0; padding: 0 0 1em 1.2em; }
@@ -3345,7 +3381,7 @@ function Vorschau(i) {
 
 // ================= Leitfäden: EU-Freizügigkeit / Drittstaatsangehörige ohne Screening =================
 // Jede Rechtsaussage trägt eine Quelle; „pruefen“ = Wortlaut vor Freigabe gegen die aktuelle Fassung prüfen.
-const QKURZ = { pddd_ahe: "PD Dresden", pddd_sta: "PD Dresden / StA", pddd_he: "PD Dresden 2023", bgh: "BGH", gensta: "GenStA Dresden", bespr: "Abstimmung 2026", bpol_uep: "Hinweis BPOL", lds: "LDS-Vordruck", pruefen: "Wortlaut prüfen", gesetz: "Gesetz ✓", sta_2026: "StA 09/2026", bpol_bras: "BPOL BRAS 120", bpol_afz: "BPOL Fortbildung", lms_ivo: "LMS Auskunft 2.0", recht: "Recht PD L ✓" };
+const QKURZ = { pddd_ahe: "PD Dresden", pddd_sta: "PD Dresden / StA", pddd_he: "PD Dresden 2023", bgh: "BGH", gensta: "GenStA Dresden", bespr: "Abstimmung 2026", bpol_uep: "Hinweis BPOL", lds: "LDS-Vordruck", pruefen: "Wortlaut prüfen", gesetz: "Gesetz ✓", sta_2026: "StA 09/2026", bpol_bras: "BPOL BRAS 120", bpol_afz: "BPOL Fortbildung", lms_ivo: "LMS Auskunft 2.0", recht: "Recht PD L ✓", ref2_praxis: "Referat 2", bamf_2606: "BAMF 06/2026", lds_sidas: "Hinweis LDS", eugh_fs: "EuGH", pruefschema: "Prüfschema" };
 const quelleChip = q => {
   if (!q || !C.quellen_leitfaden || !C.quellen_leitfaden[q]) return "";
   const pr = q === "pruefen";
@@ -3494,10 +3530,19 @@ function hgZeitstrahl(b) {
 }
 const hgSchritte = b => `<ol class="hg-st" style="--n:${b.schritte.length}">${b.schritte.map((x, i) => `<li${x.voll ? ` class="v"` : ""}>${i && x.op ? `<span class="op">${esc(x.op)}</span>` : ""}<span class="m">${hgIco(x.icon)}</span><div><b>${hgT(x.kopf || "")}</b><span>${hgT(x.text || "")}</span></div></li>`).join("")}</ol>`;
 const hgNotiz = n => `<div class="hg-notiz"><span class="l">${esc(n.label || "Hinweis")}</span>${hgT(n.text)}</div>`;
+// Entscheidungsbaum: Knoten {art, ast, kopf, text, delikte, hinweis, aeste}; Spaltenbreite nach Anzahl der Endpunkte
+const HG_ART = { unerlaubt: "Unerlaubt", erlaubt: "Erlaubt", abh: "Ausländerbehörde prüft" };
+function hgBaum(b) {
+  const blaetter = k => (k.aeste || []).length ? k.aeste.reduce((s, a) => s + blaetter(a), 0) : 1;
+  const kn = k => `<div class="kn ${k.art || "frage"}">${k.ast ? `<span class="ast">${esc(k.ast)}</span>` : ""}${HG_ART[k.art] ? `<span class="l">${esc(k.kopf || HG_ART[k.art])}</span>` : ""}${k.text ? `<span class="t">${hgT(k.text)}</span>` : ""}${(k.delikte || []).map(d => `<span class="d">${hgT(d)}</span>`).join("")}${k.hinweis ? `<small>${hgT(k.hinweis)}</small>` : ""}</div>`;
+  const li = k => `<li style="flex-grow:${blaetter(k)}">${kn(k)}${(k.aeste || []).length ? `<ul>${k.aeste.map(li).join("")}</ul>` : ""}</li>`;
+  return `<div class="hg-baum"><ul>${li(b.wurzel)}</ul></div>`;
+}
 const HG_BLOCK = {
   absatz: b => [].concat(b.text).map(t => `<p class="hg-p">${hgT(t)}</p>`).join(""),
   spalten: b => `<div class="hg-sp" style="--n:${b.spalten.length}">${b.spalten.map(k => `<div><div class="k">${hgIco(k.icon)}<span>${hgT(k.kopf)}</span></div><p>${hgT(k.text || "")}</p></div>`).join("")}</div>`,
   zeitstrahl: hgZeitstrahl,
+  baum: hgBaum,
   schritte: hgSchritte,
   varianten: b => `<div class="hg-var">${b.spalten.map(v => `<div class="hg-vk" style="--f:${v.farbe}"><div class="k"><span class="bu">${esc(v.buchstabe)}</span><span class="p">${esc(v.paragraf)}</span><span class="t">${hgT(v.kopf)}</span></div><dl>${v.zeilen.map(([dt, dd]) => `<dt>${hgT(dt)}</dt><dd>${hgT(dd)}</dd>`).join("")}</dl><div class="fz">${hgT(v.fazit)}</div></div>`).join("")}</div>`,
   tunicht: b => `<div class="hg-tn">${[["", b.tun_titel, b.tun], ["nicht", b.nicht_titel, b.nicht]].map(([k, titel, liste]) => `<div class="${k}"><h3>${esc(titel)}</h3>${liste.map(z => `<div class="hg-zeile">${hgIco(z.icon)}<span>${hgT(z.text)}${z.detail ? `<small>${hgT(z.detail)}</small>` : ""}</span></div>`).join("")}</div>`).join("")}</div>`,
