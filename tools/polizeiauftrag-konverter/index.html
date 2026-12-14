@@ -290,6 +290,29 @@
   }
   .modalBox input:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 4px rgba(0, 107, 92, .12); }
   .modalActions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+  .modalBox.wide { max-width: 44rem; max-height: calc(100vh - 32px); overflow-y: auto; }
+  .vorgang { margin-top: 14px; padding: 14px; border-radius: 16px; background: #fff; border: 1px solid var(--line); }
+  .vorgang .meta { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 12.5px; color: var(--muted); margin-bottom: 8px; }
+  .vorgang .akte { font-weight: 700; color: var(--green); background: var(--extracted); padding: 3px 9px; border-radius: 999px; cursor: pointer; }
+  .copyLine { display: flex; gap: 8px; align-items: stretch; }
+  .copyLine input {
+    flex: 1; min-width: 0; margin: 0 !important; font: 600 15px/1.3 ui-monospace, Menlo, Consolas, monospace;
+    padding: 12px 14px; border: 1px solid var(--line-strong); border-radius: 12px; background: #f7faf9; cursor: copy;
+  }
+  .copyLine input.missingPart { background: var(--missing); border-color: var(--missing-border); }
+  .copyLine button {
+    white-space: nowrap; font-size: 13.5px; font-weight: 700; padding: 0 16px; border-radius: 12px; cursor: pointer;
+    border: 0; color: #fff; background: linear-gradient(135deg, #0a7a68, #004f44); box-shadow: 0 4px 12px rgba(0, 107, 92, .25);
+  }
+  .copyLine button:hover { filter: brightness(1.08); }
+  .copyLine.copied input { border-color: var(--green); box-shadow: 0 0 0 4px rgba(0, 107, 92, .12); }
+  .vorgang .warn { font-size: 12.5px; color: #b3342f; margin-top: 6px; }
+  .aktenBox { margin-top: 18px; padding: 14px 16px; border-radius: 16px; background: rgba(0, 107, 92, .06); border: 1px solid rgba(0, 107, 92, .15); font-size: 14px; }
+  .aktenBox ul { margin: 8px 0 0; padding-left: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+  .aktenBox li { padding: 5px 10px; border-radius: 10px; cursor: copy; }
+  .aktenBox li:hover { background: rgba(255, 255, 255, .8); }
+  .aktenBox li.match { background: #fff; font-weight: 700; color: var(--green); box-shadow: inset 3px 0 0 var(--green); }
+  .aktenBox li .tag { font-size: 11px; font-weight: 700; margin-left: 8px; padding: 2px 7px; border-radius: 999px; background: var(--green); color: #fff; }
 
   /* ---------- schmale Fenster ---------- */
   @media (max-width: 900px) {
@@ -472,6 +495,21 @@
 
 </main>
 </div>
+</div>
+
+<div class="modalOverlay" id="vorgangModal" hidden>
+  <div class="modalBox wide">
+    <h3>VIS-SAX Vorgang anlegen</h3>
+    <p class="hint">Kurzbezeichnung für den Vorgang — aus den Daten des Auftrags gebildet (<code>ABSCHIEBEDATUM_FAMILIENNAME_OE_ZAB-NUMMER</code>). Ein Klick auf die Zeile kopiert sie in die Zwischenablage; vorher kann sie bei Bedarf korrigiert werden.</p>
+    <div id="vorgangList"></div>
+    <div class="aktenBox">
+      <b>Vorhandene VIS-SAX-Akten</b>
+      <ul id="aktenList"></ul>
+    </div>
+    <div class="modalActions">
+      <button class="primary" id="vorgangOk">OK — weiter zum VIS.SAX-Zeichen</button>
+    </div>
+  </div>
 </div>
 
 <div class="modalOverlay" id="visSaxModal" hidden>
@@ -2540,6 +2578,167 @@ let currentVisSax = ''; // gilt nur für die laufende Sitzung, nicht gespeichert
 /* ---------------------------------------------------------------------- */
 /* VIS.SAX-Zeichen-Abfrage (Popup) — einmal je neu hochgeladener Datei-Charge */
 /* ---------------------------------------------------------------------- */
+/* ---------------------------------------------------------------------- */
+/* VIS-SAX Vorgang anlegen — Kurzbezeichnung + passende Akte               */
+/* ---------------------------------------------------------------------- */
+/* Kurzbezeichnung: ABSCHIEBEDATUM(JJMMTT)_FAMILIENNAME_OE_ZAB-NUMMER, z.B.
+   "270107_GOUDEY URIARTE_LND_276032". Die OE ergibt sich aus dem (aus der
+   PLZ abgeleiteten oder in der Tabelle korrigierten) Zuständigkeitsbereich. */
+const OE_KUERZEL = {
+  'Leipzig-Nord': 'LND', 'Leipzig-Zentrum': 'LZM', 'Leipzig-Südost': 'LSO', 'Leipzig-Südwest': 'LSW',
+  'Grimma': 'GRM', 'Borna': 'BNA', 'Delitzsch': 'DZ', 'Eilenburg': 'EB', 'Oschatz': 'OZ', 'Torgau': 'TG',
+  'IZD': 'IZD', 'VPI': 'VPIL', 'KPI': 'KPIL', 'BPP': 'BPP',
+};
+function oeKuerzel(zustaendigkeit) {
+  const z = String(zustaendigkeit || '').trim();
+  if (!z) return '';
+  if (OE_KUERZEL[z]) return OE_KUERZEL[z];
+  const hit = Object.keys(OE_KUERZEL).find(k => k.toLowerCase() === z.toLowerCase());
+  return hit ? OE_KUERZEL[hit] : z;
+}
+const VIS_SAX_AKTEN = [
+  { key: 'abschiebung', label: j => `E. Abschiebungen ${j.jahr}` },
+  { key: 'botschaft', label: j => `E. Botschaftsvorführungen ${j.jahr}` },
+  { key: 'festhalte', label: j => `E. Ausreisegewahrsam / Festhalte-AO ${j.jahr}` },
+  { key: 'eu', label: j => `E. Verlustfeststellung EU-Freizügigkeit ${j.jahr}` },
+  { key: 'charter', label: j => `E. Charter-Abschiebung ${j.datum}` },
+  { key: 'sammel', label: j => `E. Sammel-Vorführungen ${j.datum}` },
+];
+function akteKeyFor(abschiebeart, sammel) {
+  const a = String(abschiebeart || '');
+  if (/Botschaft/i.test(a)) return sammel ? 'sammel' : 'botschaft';
+  if (/Charter/i.test(a)) return 'charter';
+  if (/Festhalte|Gewahrsam/i.test(a)) return 'festhalte';
+  if (/EU-Freiz/i.test(a)) return 'eu';
+  return 'abschiebung';
+}
+/* Ein Vorgang je Polizeiauftrag (Hauptperson) bzw. je Familie (gleiche
+   ZAB-Nummer) einer Charter-Liste — nur aus den gerade hochgeladenen Dateien. */
+function buildVorgaenge(fileNames) {
+  const v = (r, k) => (r[k] && r[k].value ? String(r[k].value).trim() : '');
+  const seen = new Set();
+  const out = [];
+  for (const r of currentRows || []) {
+    const src = r._case || r._charter;
+    if (!src || !fileNames.has(src)) continue;
+    const key = r._case ? 'c:' + r._case : 'z:' + src + ':' + (v(r, 'zabNummer') || v(r, 'familienname'));
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const datum = v(r, 'abschiebedatum');
+    const parts = {
+      datum: formatDateYYMMDD(datum),
+      name: v(r, 'familienname').toUpperCase(),
+      oe: oeKuerzel(v(r, 'zustaendigkeit')),
+      zab: v(r, 'zabNummer'),
+    };
+    out.push({
+      source: src, datum, abschiebeart: v(r, 'abschiebeart'), parts,
+      kurz: [parts.datum, parts.name, parts.oe, parts.zab].join('_'),
+      missing: Object.entries({ Abschiebedatum: parts.datum, Familienname: parts.name, 'Zuständige OE': parts.oe, 'ZAB-Nummer': parts.zab })
+        .filter(([, val]) => !val).map(([k]) => k),
+    });
+  }
+  // Mehrere Botschaftsvorführungen am selben Tag = Sammel-Vorführung.
+  const vfProTag = {};
+  for (const o of out) if (/Botschaft/i.test(o.abschiebeart)) vfProTag[o.datum] = (vfProTag[o.datum] || 0) + 1;
+  for (const o of out) {
+    o.akteKey = akteKeyFor(o.abschiebeart, (vfProTag[o.datum] || 0) > 1);
+    const jahr = (o.datum.match(/\d{4}$/) || [String(new Date().getFullYear())])[0];
+    const akte = VIS_SAX_AKTEN.find(a => a.key === o.akteKey);
+    o.akte = akte.label({ jahr, datum: o.datum || '[Einsatzdatum]' });
+  }
+  return out;
+}
+async function copyWithFeedback(el, text) {
+  const ok = await copyText(text);
+  if (el) {
+    el.classList.add('copied');
+    setTimeout(() => el.classList.remove('copied'), 1200);
+  }
+  return ok;
+}
+function showVorgangModal(fileNames) {
+  const vorgaenge = buildVorgaenge(fileNames);
+  if (!vorgaenge.length) return Promise.resolve();
+  const modal = document.getElementById('vorgangModal');
+  const list = document.getElementById('vorgangList');
+  const akten = document.getElementById('aktenList');
+  list.innerHTML = '';
+  for (const o of vorgaenge) {
+    const box = document.createElement('div');
+    box.className = 'vorgang';
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    const src = document.createElement('span');
+    src.textContent = o.source;
+    const akte = document.createElement('span');
+    akte.className = 'akte';
+    akte.textContent = 'Akte: ' + o.akte;
+    akte.title = 'Klicken, um den Aktennamen zu kopieren';
+    akte.addEventListener('click', () => copyWithFeedback(null, o.akte).then(ok => { akte.textContent = ok ? '✓ kopiert: ' + o.akte : 'Akte: ' + o.akte; }));
+    meta.append(src, akte);
+    const line = document.createElement('div');
+    line.className = 'copyLine';
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.value = o.kurz;
+    input.spellcheck = false;
+    input.title = 'Klicken = in die Zwischenablage kopieren';
+    if (o.missing.length) input.classList.add('missingPart');
+    const btn = document.createElement('button');
+    btn.textContent = 'Kopieren';
+    const doCopy = async () => {
+      input.select();
+      const ok = await copyWithFeedback(line, input.value);
+      btn.textContent = ok ? '✓ Kopiert' : 'Kopieren fehlgeschlagen';
+      setTimeout(() => { btn.textContent = 'Kopieren'; }, 1500);
+    };
+    input.addEventListener('click', doCopy);
+    btn.addEventListener('click', doCopy);
+    line.append(input, btn);
+    box.append(meta, line);
+    if (o.missing.length) {
+      const warn = document.createElement('div');
+      warn.className = 'warn';
+      warn.textContent = 'Nicht erkannt: ' + o.missing.join(', ') + ' — bitte in der Zeile ergänzen.';
+      box.appendChild(warn);
+    }
+    list.appendChild(box);
+  }
+  // Aktenübersicht: alle sechs Akten; die für die hochgeladenen Fälle
+  // passenden (je mit eigenem Jahr bzw. Einsatzdatum) hervorgehoben.
+  const jahrHeute = String(new Date().getFullYear());
+  akten.innerHTML = '';
+  for (const a of VIS_SAX_AKTEN) {
+    const treffer = [...new Set(vorgaenge.filter(o => o.akteKey === a.key).map(o => o.akte))];
+    const namen = treffer.length ? treffer : [a.label({ jahr: jahrHeute, datum: '[Einsatzdatum]' })];
+    for (const name of namen) {
+      const li = document.createElement('li');
+      li.textContent = '• ' + name;
+      li.title = 'Klicken, um den Aktennamen zu kopieren';
+      if (treffer.length) {
+        li.classList.add('match');
+        const tag = document.createElement('span');
+        tag.className = 'tag';
+        tag.textContent = 'passend';
+        li.appendChild(tag);
+      }
+      li.addEventListener('click', () => copyText(name));
+      akten.appendChild(li);
+    }
+  }
+  modal.hidden = false;
+  const first = list.querySelector('input');
+  if (first) first.focus();
+  return new Promise(resolve => {
+    const ok = document.getElementById('vorgangOk');
+    const onOk = () => { modal.hidden = true; ok.removeEventListener('click', onOk); document.removeEventListener('keydown', onKey); resolve(); };
+    const onKey = e => { if (e.key === 'Escape' || (e.key === 'Enter' && document.activeElement === ok)) onOk(); };
+    ok.addEventListener('click', onOk);
+    document.addEventListener('keydown', onKey);
+  });
+}
+
 function askVisSax() {
   return new Promise(resolve => {
     visSaxInput.value = currentVisSax;
@@ -2608,8 +2807,12 @@ async function handleFiles(fileList) {
     await processFile(file, isXlsx ? 'xlsx' : 'pdf');
   }
   fileInput.value = '';
-  const newlyRecognized = uploadedFiles.slice(before).some(f => f.type !== 'unknown' && !f.error);
-  if (newlyRecognized) {
+  const newEntries = uploadedFiles.slice(before).filter(f => f.type !== 'unknown' && !f.error);
+  if (newEntries.length) {
+    // Erst Tabelle aufbauen (liefert Revier/OE), dann "VIS-SAX Vorgang
+    // anlegen" mit Kurzbezeichnung, danach Abfrage des VIS.SAX-Zeichens.
+    render();
+    await showVorgangModal(new Set(newEntries.map(f => f.name)));
     currentVisSax = await askVisSax();
   }
   render();
